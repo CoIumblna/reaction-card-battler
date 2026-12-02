@@ -48,6 +48,12 @@ func _initialize() -> void:
 	var lose := 0
 	var running := 0
 	var turns_sum := 0
+	# 先手 / 后手分开统计（M3.8 先手补偿的判据，见 implementation-tasks §43.B）。
+	# 「先手侧赢」= 走先手的那一方赢：玩家先手时 = WIN，敌方先手时 = LOSE。
+	var first_win := 0
+	var first_lose := 0
+	var second_win := 0
+	var second_lose := 0
 	var rows: Array[String] = []
 	var started := Time.get_ticks_msec()
 
@@ -60,14 +66,23 @@ func _initialize() -> void:
 		b.setup(player, enemies, base_deck, table, seed_value)
 		var result := b.run_auto(max_turns)
 		turns_sum += b.turn
+		var player_first: bool = b.first_move == "player"
 		match result:
 			"WIN":
 				win += 1
+				if player_first:
+					first_win += 1
+				else:
+					second_win += 1
 			"LOSE":
 				lose += 1
+				if player_first:
+					first_lose += 1
+				else:
+					second_lose += 1
 			_:
 				running += 1
-		rows.append("%d,%d,%s,%d" % [i, seed_value, result, b.turn])
+		rows.append("%d,%d,%s,%d,%s" % [i, seed_value, result, b.turn, "first" if player_first else "second"])
 
 	var elapsed := Time.get_ticks_msec() - started
 	var winrate := 0.0
@@ -83,6 +98,22 @@ func _initialize() -> void:
 	print("玩家胜率 %.1f%%（目标 45%%–60%%）" % winrate)
 	print("平均回合 %.1f（目标 8–20）" % avg_turns)
 	print("超时/RUNNING %.1f%%（目标 < 1%%）" % (float(running) / max(1, games) * 100.0))
+	# 先手/后手分开统计：M3.8 的判据是「两侧各自都在 42%–58%」，
+	# 只看总胜率会掩盖「先手全赢」这种结构性问题（§43.B.1 步 1）。
+	var fg := first_win + first_lose
+	var sg := second_win + second_lose
+	var f_first := 100.0 * float(first_win) / float(fg) if fg > 0 else NAN
+	var s_first := 100.0 * float(second_lose) / float(sg) if sg > 0 else NAN
+	if fg > 0:
+		print("先手局 %d 场：玩家先手 %d 胜 / %d 负 → 先手侧胜率 %.1f%%" % [fg, first_win, first_lose, f_first])
+	else:
+		print("先手局 0 场（该样本里没有玩家先手的局）")
+	if sg > 0:
+		print("后手局 %d 场：玩家后手 %d 胜 / %d 负 → 先手侧胜率 %.1f%%" % [sg, second_win, second_lose, s_first])
+	else:
+		print("后手局 0 场（该样本里没有玩家后手的局）")
+	if fg > 0 and sg > 0:
+		print("先手侧胜率（两侧加权）%.1f%%（目标 42%%–58%%）" % ((float(first_win) + float(second_lose)) / float(fg + sg) * 100.0))
 
 	if out_path != "":
 		var f := FileAccess.open(out_path, FileAccess.WRITE)
@@ -90,7 +121,7 @@ func _initialize() -> void:
 			printerr("[balance_sim] 无法写入 CSV：%s" % out_path)
 			quit(2)
 			return
-		f.store_line("game,seed,winner,turns")
+		f.store_line("game,seed,winner,turns,first_move_side")
 		for r in rows:
 			f.store_line(r)
 		f.close()
