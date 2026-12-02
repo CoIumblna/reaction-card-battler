@@ -1,4 +1,4 @@
-# 实现任务卡（每个文件要你写什么、用什么手段、怎么验收）
+﻿# 实现任务卡（每个文件要你写什么、用什么手段、怎么验收）
 
 > **▶ 现在只看这一节： [§42.16 逐步作业单 · 第 1 步](#s4216-step1) —— 魔物元素盾。**
 > 九步总表与当前进度也在 §42.16 顶部。规格细节：数值 §42.3、结算顺序 §42.4、九步指引 §42.13、
@@ -2043,6 +2043,93 @@ $env:NO_PAUSE=1; cmd /c run_tests.bat
 | fx 入口 | `Fx.play_damage(node, from_pos, to_pos, amount)` 等四个（§37.9） | 37.9 → 37.5 / 37.7 / 37.8 调用 |
 | 存档 | `SaveSystem.save_game(state, slot) / load_game(slot) / has_save(slot)` | 37.12 → 37.10 的「继续」按钮 |
 
+### 44.1.1 四个 controller 的方法签名（**2026-12-03 定稿，测试已按此写好**）
+
+> 这四份是**教练侧先钉死、学员照着实现**的接口。`tests/pending/` 里对应的测试文件已经写完了，
+> 学员的任务是让它们从红变绿 —— **不要为了让自己好写而改签名**，改签名等于同时改测试。
+>
+> 共同约定（四条，违反会导致测试怎么都过不了）：
+> 1. **全部 `extends RefCounted`**，绝不 `extends Control`（§44.2：SceneTree 测试里 Control 不进树）。
+> 2. **controller 绝不自己调 `battle.play_card` / `move_unit` / `attack_unit`**。它只返回
+>    `{"action": "play_card" | "move_unit" | "attack_unit" | "none", ...参数}`，由 `battle_screen` 去执行。
+>    理由见 §37.5 坑 1：否则「非法目标被拒」和「合法但失败」在测试里长得一模一样。
+> 3. **合法集合一律从 `sheet` 里读**（`sheet["legal_targets"]` / `["legal_moves"]` / `["legal_attacks"]`），
+>    controller 里不许重现任何规则判断（能量够不够、能不能打隔线都算规则）。
+> 4. `sheet` 是 `battle.snapshot()` 的返回**再加上**每帧由 UI 侧塞进去的 `legal_*` 三张表。
+
+#### HandController（`src/ui/hand_controller.gd`，对应 `tests/pending/ui_hand_flow_test.gd`，21 项）
+
+| 方法 | 签名 | 语义 |
+|---|---|---|
+| `layout` | `(sheet: Dictionary) -> Dictionary` | 返回 `{"card_w": float, "visible": int, "total_w": float, "positions": Array[float]}` |
+| `click_card` | `(index: int) -> int` | 返回新的选中下标；点已选中的那张返回 `-1`（取消） |
+| `clear_selection` | `() -> void` | 清空选中 |
+| `is_mulligan_visible` | `(sheet: Dictionary) -> bool` | `sheet["opening_phase"]` 为真时才显示换牌按钮 |
+| `toggle_mulligan` | `(index: int) -> void` | 选中/取消一张换牌 |
+| `mulligan_payload` | `(sheet: Dictionary) -> Array` | 返回 **`Card` 对象数组**（直接喂 `battle.mulligan("player", arr)`），不是下标 |
+
+属性：`var selected: int = -1`、`var mulligan_picked: Array = []`。
+
+**卡宽公式**（§44.3 已给，这里给判据）：`card_w = min(CARD_W, (可用宽 - 间距×(n-1)) / n)`，
+其中 `CARD_W = 200`（`src/ui/card_view.gd:29`，**不是文档早期写的 168**）。
+9 张时 `card_w` 必须仍 `≥ 96`；`positions` 要横向居中即首卡 x ≈ `(1280 - total_w)/2`。
+
+#### PlayController（`src/ui/play_controller.gd`，对应 `tests/pending/ui_play_flow_test.gd`，20 项）
+
+| 方法 | 签名 | 语义 |
+|---|---|---|
+| `click_card` | `(sheet: Dictionary, card: Card) -> void` | 点手牌。`sheet["legal_targets"][card]` 为空则不进入选中态 |
+| `click_target` | `(sheet: Dictionary, target: Unit) -> Dictionary` | 返回 `{"action": "play_card", "card": card, "target": target}` 或 `{"action": "none"}` |
+| `cancel` | `() -> void` | 回 idle 并清空所有中间态；在 idle 时调用也必须安全 |
+| `notify_played` | `() -> void` | 出牌成功后由 battle_screen 调，状态回 idle |
+| `highlight` | `(sheet: Dictionary) -> Array` | 当前高亮的合法目标集合 |
+| `state` | `() -> String` | `"idle"` / `"card_selected"` / `"target_selected"` |
+
+属性：`var selected_card: Card = null`。
+
+#### BoardController（`src/ui/board_controller.gd`，对应 `tests/pending/ui_board_flow_test.gd`，20 项）
+
+| 方法 | 签名 | 语义 |
+|---|---|---|
+| `select` | `(sheet: Dictionary, unit: Unit) -> bool` | 选中己方单位返回 true；敌方单位返回 false 且状态保持 idle |
+| `highlight_cells` | `(sheet: Dictionary) -> Array` | 返回 `[["front", 1], ...]`，**必须逐项等于** `sheet["legal_moves"][unit]` |
+| `highlight_units` | `(sheet: Dictionary) -> Array` | 返回 `Array[Unit]`，**必须逐项等于** `sheet["legal_attacks"][unit]`（含对方 HQ） |
+| `click_cell` | `(sheet: Dictionary, line: String, index: int) -> Dictionary` | 返回 `{"action": "move_unit", "unit": u, "to_line": line, "to_index": index}` 或 `{"action": "none"}` |
+| `click_unit` | `(sheet: Dictionary, target: Unit) -> Dictionary` | 返回 `{"action": "attack_unit", "attacker": u, "target": t}` 或 `{"action": "none"}` |
+| `click_blank` | `() -> void` | 点空白取消 |
+| `cancel` | `() -> void` | 清空选中 |
+| `state` | `() -> String` | `"idle"` / `"unit_selected"` |
+
+#### BoardLayout（`src/ui/board_layout.gd`，对应 `tests/pending/ui_board_view_test.gd`，18 项）
+
+> 纯几何、无节点。`board_view.gd` / `unit_view.gd` 只负责把 `cell_rect()` 的矩形画出来。
+
+| 方法 | 签名 | 语义 |
+|---|---|---|
+| `all_cells` | `() -> Array` | 15 个 `{"line": String, "index": int, "rect": Rect2}` |
+| `cell_rect` | `(line: String, index: int) -> Rect2` | 单格矩形，必须与 `all_cells()` 里那一项**逐字节一致** |
+| `line_order` | `() -> Array` | 必须**原样返回 `Board.LINES`**（`enemy_support, front, player_support`），y 坐标随之递增 |
+| `is_hq_cell` | `(line: String, index: int) -> bool` | 只有两条支援线的 `HQ_SLOT(0)` 为 true；前线的 0 号格是**单位格** |
+| `grid_rect` | `() -> Rect2` | 整个棋盘的包围盒，15 个格子必须全在里面 |
+| `action_marks` | `(unit: Unit) -> Array` | 返回 `"moved"` / `"attacked"` 的字符串列表（都做过就是两个） |
+
+#### TurnController（`src/ui/turn_controller.gd`，对应 `tests/pending/ui_turn_flow_test.gd`，19 项）
+
+| 方法 | 签名 | 语义 |
+|---|---|---|
+| `request_end_turn` | `(battle: Battle) -> void` | 点「结束回合」→ 进入 `ai_busy` |
+| `next_action` | `(battle: Battle) -> void` | **手动推进一步**（调一次 `ai_step`）。真实 UI 靠 `_process` 反复调它；测试里用 while 循环。**一次不许吞掉整个 AI 回合** |
+| `state` | `() -> String` | `"player_turn"` / `"ai_busy"` / `"game_over"` |
+| `input_allowed` | `(sheet: Dictionary) -> bool` | `player_turn` 且未结束时为 true；`ai_busy` / `game_over` 为 false |
+| `try_select_card` | `(battle: Battle, card: Card) -> void` | AI 期间调用必须被吞掉，状态不变 |
+| `should_show_result` | `(sheet: Dictionary) -> bool` | `sheet["is_over"]` 为真 |
+| `result_text` | `(sheet: Dictionary) -> String` | WIN 与 LOSE 必须**不同**，且各自能认出胜负 |
+| `result_actions` | `() -> Array` | 必须含 `"restart"` 与 `"main_menu"` |
+
+> **`next_action` 为什么不用 `await`**：`extends SceneTree` 的测试主循环不跑，`await` 永不恢复 → 挂到 90s
+> 超时被 `run_tests.bat` 判 `[HUNG]`。所以推进必须做成「调一次走一步」的显式接口。
+> 真实 UI 里在 `_process` 或 0.15s 的 Timer 里调它，这样 AI 的每一步都能被玩家看见（§37.8 坑 1）。
+
 ### 44.2 UI 测试骨架（每块的 `ui_*_test.gd` 都长这样）
 
 **为什么 UI 测试不能像 core 测试那样写**：`extends SceneTree` 的脚本主循环不跑，
@@ -2096,10 +2183,70 @@ func _initialize() -> void:
 | 37.12/13 存档 | `save_test` 全部走 `user://saves/` 真文件（测试名当文件名，测完删）；迁移测试**在测试内**构造 v0 假档 |
 
 ### 44.4 M4 期间的 RED LINE（三条，违反 = 当轮返工）
-
 1. `src/core/` 只增不改：任何对 `play_card` / `move_unit` / `attack_unit` / `stat_of` 已有行为的改动都会打破 M3 的 560 项契约（§37 分工已写，这里给判据：`git diff main -- src/core/` 里**不允许出现已存在函数签名的改动**）。
 2. UI 不许读 core 私有成员（`_hand` / `_ai` / `_energy` 等下划线开头）——`snapshot()` 就是为此而生。
 3. 每块收工必须「一条命令能证明」：跑对应 `ui_*_test` + 截图。证明不了的块 = 切大了，回去拆。
+
+### 44.5 M4 验收测试批次（2026-12-03 交付，12 份 / 全部在 `tests/pending/`）
+
+> 本节记「哪些块已经有可执行判据了」。**学员每做完一块，对应文件从红变绿，`git mv` 进 `tests/`。**
+> 跑法统一：`cmd /c tools\ui_smoke.bat`（只跑 `ui_*`），或直接单个跑
+> `& $g --headless --path . --script res://tests/pending/<名>.gd`。
+>
+> **验收口径**：`[PENDING]` = 还红；`[READY  ]` = 0 失败且 0 `SCRIPT ERROR`。
+> 红基线**必须自带「该块还没实现」的单一失败行**，不许一堆噪音 ——
+> 每个文件的 `_bail_all()` 就是干这个的（把 N 项一次记红，只打一行）。
+
+| # | 测试文件 | 块 | 项数 | 门卫对象（缺了就整份红） |
+|---|---|---|---|---|
+| 1 | `ui_snapshot_test.gd` | 37.2 M4.1a | 22 | `Battle.has_method("snapshot")` |
+| 2 | `ui_ai_step_test.gd` | 37.3 M4.1b | 16 | `Battle.has_method("ai_step")` |
+| 3 | `ui_hand_flow_test.gd` | 37.4 M4.2 | 21 | `src/ui/hand_controller.gd` 存在 |
+| 4 | `ui_play_flow_test.gd` | 37.5 M4.3 | 20 | `src/ui/play_controller.gd` 存在 |
+| 5 | `ui_board_view_test.gd` | 37.6 M4.4a | 18 | `src/ui/board_layout.gd` 存在 |
+| 6 | `ui_board_flow_test.gd` | 37.7 M4.4b | 20 | `src/ui/board_controller.gd` 存在 |
+| 7 | `ui_turn_flow_test.gd` | 37.8 M4.5 | 19 | `src/ui/turn_controller.gd` 存在 |
+| 8 | `ui_fx_test.gd` | 37.9 M4.6 | 18 | `src/ui/fx.gd` 存在 |
+| 9 | `ui_menu_test.gd` | 37.10 M4.7 | 16 | `src/ui/main_menu.gd` 存在 |
+| 10 | `settings_test.gd` | 37.11 M4.8 | 17 | `src/ui/settings.gd` 存在 |
+| 11 | `save_test.gd` | 37.12 M4.9a | 20 | `src/core/save_system.gd` 存在 |
+| 12 | `save_migrate_test.gd` | 37.13 M4.9b | 16 | 同上 |
+
+**合计 223 项**（与 M3 的 560 项平级：M4 的可执行判据一次补齐，学员不再是「照着文档猜」）。
+
+#### 44.5.1 两条红基线写法（本批实测出来的，已在文件里落实）
+
+1. **整文件门卫 + `_bail_all()`**。块还没开工时，直接访问不存在的成员会让**整个文件编译失败**，
+   结果是「0 项检查」——比红基线更糟，`run_tests.bat` 会判覆盖不完整。
+   所以先 `has_method()` / `ResourceLoader.exists()` 探一次，不存在就
+   `_bail_all("还没有 X()（等 §37.N 实现）")` 把 `EXPECTED_CHECKS` 条一次记红**并只打一行**，
+   然后 `quit(1)` 干净退出。
+2. **`_need()` 成功时不计数**。只在失败时 `checks += 1`，
+   否则全绿时实际项数会多于 `EXPECTED_CHECKS`，被自己判成「覆盖不完整」。
+   （这条与 `tests/pending/elemental_shield_test.gd` 的 `_require()` 同惯例。）
+
+#### 44.5.2 与旧文档的三处数字冲突（**以代码/本节为准**）
+
+| 项 | 旧写法 | 实际 | 说明 |
+|---|---|---|---|
+| `CardView` 卡尺寸 | §37.4 写 `CARD_W=168` / `CARD_H=228` | **200 / 300**（`src/ui/card_view.gd:29-30`） | 测试按 200 写；§37.4 那段是早期值 |
+| 主线测试文件数 | 20 个 | **20 个**（M4 尚未启用任何一份） | 启用后每迁一份 +1 |
+| `run_auto` 平衡基线 | 早期记 48.0% / 13.0 回合 | **实测 10 seed：5 WIN / 5 LOSE，全部 turn 15** | 见 `ui_ai_step_test.gd` 里的 `BASELINE` 常量 |
+
+### 44.6 本批的定稿决定（我已拍板，若你不同意请推翻）
+
+> 这些是「规格原本没写死、但不定就没法写测试」的地方。每一条都写明了**为什么这么定**，
+> 改起来只影响一处，不会连锁。
+
+| # | 决定 | 理由 |
+|---|---|---|
+| 1 | `Battle` 新增 `var ai_sides: Dictionary = {"player": false, "enemy": true}` | `ai_step()` 的语义是「让当前行动方的 AI 走一步」，但**没定义「谁来当 AI」**。`run_auto()` 是 AI 打 AI，UI 是玩家打 AI，两者必须能区分。用字典而不是两个 bool，是为了跟 `ai_step` 的 owner 参数风格一致 |
+| 2 | 四个 controller **一律不调 core**，只返回 `{"action": ...}` | 否则「非法目标被拒」与「合法但失败」在测试里无法区分（§37.5 坑 1）。这是本批最影响架构的一条 |
+| 3 | `BoardLayout` 单独抽成 `RefCounted` | 15 格坐标是最容易错又最需要断言的东西，写进 `board_view`（Control）就永远测不到（§44.2） |
+| 4 | `TurnController.next_action()` 手动步进，不用 `await` | `extends SceneTree` 里 `await` 永不恢复 → 挂 90s 被判 `[HUNG]` |
+| 5 | 快照的 `log` 给 `Array[String]` 最近 N 条，不给整个 `log_lines` | UI 只需要追加显示；给整个数组等于把 core 的日志容器钉死 |
+| 6 | 存档用 `slot` 整数（`user://saves/slot<N>.json`） | 与 §37.12 一致；多槽位以后加 `*_meta.json` 索引即可 |
+| 7 | 测试里 `_new_battle()` 用**固定 seed** + `first_move = "player"` | 否则基线不可复现；§37.3 第 2 条断言就靠这个 |
 
 ## 附：常用 GDScript 手段速查
 

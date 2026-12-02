@@ -143,6 +143,24 @@ for /f %%c in ('findstr /C:"[ok]" "%PLOG%"') do set /a NCHK+=1
 for /f %%c in ('findstr /C:"[FAIL]" "%PLOG%"') do set /a NFL+=1
 for /f %%c in ('findstr /C:"SCRIPT ERROR" "%PLOG%"') do set /a NSERR+=1
 set /a NCHK+=NFL
+REM ---- Accurate counts from the ASCII summary line -------------------------
+REM   A pending baseline that bails out early (block not implemented yet) prints
+REM   ONE [FAIL] line via _bail_all() and then a machine-readable summary:
+REM       CHECKS=<executed> FAILS=<failed> EXPECTED=<declared>
+REM   Counting [ok]/[FAIL] lines alone would report "1 checks" for a 22-item
+REM   file, which looks like a broken test rather than a known-red baseline.
+REM   Prefer the summary numbers when present; fall back to line counts.
+for /f "tokens=1,2,3 delims= " %%a in ('findstr /C:"CHECKS=" "%PLOG%"') do (
+    set "SUM_A=%%a"
+    set "SUM_B=%%b"
+    set "SUM_C=%%c"
+)
+if defined SUM_A (
+    REM Split on '=' : SUM_A is "CHECKS=22", so token 2 is the number.
+    REM CHECKS already counts failed assertions -- do NOT re-add FAILS.
+    for /f "tokens=2 delims==" %%v in ("%SUM_A%") do set "NCHK=%%v"
+    for /f "tokens=2 delims==" %%v in ("%SUM_B%") do set "NFL=%%v"
+)
 findstr /C:"[HUNG]" "%PLOG%" >nul
 if not errorlevel 1 goto :pending_hung
 if not "%NFL%"=="0" goto :pending_red
