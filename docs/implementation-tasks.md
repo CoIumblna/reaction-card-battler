@@ -1399,8 +1399,8 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 
 | 出处 | 现在 | 第 1 步做完应该是 |
 |---|---|---|
-| Godot 自己打印的 `共 N 项检查，失败 M 项` | `共 22 项检查，失败 14 项` | `共 24 项检查，失败 11 项` |
-| `run_tests.bat` PART 1.5 的 `[PENDING] ... N checks / M failed` | `23 checks / 14 failed` | `25 checks / 11 failed` |
+| Godot 自己打印的 `共 N 项检查，失败 M 项` | `共 22 项检查，失败 14 项` | `共 23 项检查，失败 11 项` |
+| `run_tests.bat` PART 1.5 的 `[PENDING] ... N checks / M failed` | `23 checks / 14 failed` | `24 checks / 11 failed` |
 
 > **两个数为什么差 1**（先记下来，以后每步都要看）：`run_tests.bat` 的 `NCHK` = 「`[ok]` 行数 + `[FAIL]` 行数」，
 > 而 Godot 的 `checks` 只数走了 `_check()` 的；末尾「覆盖不完整」那条是直接 `failures += 1`、**不进 `checks`**，
@@ -1408,15 +1408,16 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 >
 > 第 1 步的账，逐段算一遍（**这就是为什么必须看 `failed` 而不能看 `checks`**）：
 >
-> | 段 | 现在（项 / 红） | 第 1 步后 | 变化原因 |
+> | 段 | 现在（ok / 红） | 第 1 步后 | 变化原因 |
 > |---|---|---|---|
-> | [1] | 8 / 4 | **10 / 1** | `_require` 不再红、不再 `return` → 段内后两条 `has_innate_shield` 真断言开始执行（+2 项）；`innate: true` 与 `template` 两条转绿 |
-> | [2]–[6] | 各 1 / 各 1 | 不变（5 / 5） | 等第 3、5 步 |
-> | [7] | 5 / 4 | 不变（5 / 4） | 等第 2 步 |
-> | [8] | 4 / 0 | 不变（4 / 0） | 已经绿 |
-> | 末尾覆盖检查 | — / 1 | — / 1 | 等第 8 步 |
-> | **合计（Godot `checks`）** | **22 / 14** | **24 / 11** | |
-> | **合计（`run_tests` NCHK = ok + FAIL）** | **23 / 14** | **25 / 11** | 恒比上排大 1 |
+> | [1] | 4 / 4 | **8 / 1** | `_require` 那条红消失、后面两条 `has_innate_shield` 真断言开始执行（ok +4）；`from_dict` 与 `template` 两条转绿。**只剩 `enemies.json 有 4 种敌人` 还红**，等第 6 步 |
+> | [2] | 0 / 1 | 0 / 1 | 等第 3 步 |
+> | [3]–[6] | 各 0 / 1 | 各 0 / 1 | 等第 3、5 步 |
+> | [7] | 1 / 4 | 1 / 4 | 等第 2 步 |
+> | [8] | 4 / 0 | 4 / 0 | 已经绿 |
+> | 末尾覆盖检查 | 0 / 1 | 0 / 1 | 等第 8 步 |
+> | **合计行数（ok + 红）** | **9 + 14 = 23** | **13 + 11 = 24** | 这就是 `run_tests` 的 NCHK |
+> | **Godot 的 `checks`** | 22 | **23** | 恒比上排小 1 |
 >
 > **对不上就是有段被静默跳过，别改 `EXPECTED_CHECKS` 去迁就。**
 
