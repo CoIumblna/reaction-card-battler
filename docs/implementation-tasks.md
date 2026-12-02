@@ -52,7 +52,7 @@
 | 29 | M3.7 通用 stat 系统 | 1 | ★★★ | stat_mod 7 + stat_system 18 | [x] |
 | 30 | M3.8a AI 打指令卡（§43.A） | 3 | ★★★ | `ai_order_test` **20 项**（红基线已就位：`14 checks / 7 failed`）+ 10 seed 对照 | [ ] |
 | 31 | M3.8 平衡（§43.B，前置是先手补偿） | 4 | ★★★ | `docs/balance-report.md` + §43.B.0 镜像对局结论（先手侧只有 0%/100% 两值） | [ ] |
-| 32 | M3.9 收尾 tag v0.3（§43.C） | 1 | ★ | README + HANDOFF + issue 全关 + tag 已推 | [ ] |
+| 32 | M3.9 收尾 tag v0.3（§43.C） | 1 | ★ | 主套 **22 文件 / 641 项** + README + HANDOFF + issue 全关 + tag 已推 | [ ] |
 | 33–45 | **M4.0–M4.9b 十三块**（§37，验收补全见 §44） | 30 | ★–★★★ | 各自 `ui_*_test.gd` + `tools/ui_check.ps1` | [ ] |
 
 **完成列**：`[x]` 已完成并提交 / `[~]` 进行中 / `[ ]` 未开始。
@@ -1992,7 +1992,7 @@ $env:NO_PAUSE=1; cmd /c run_tests.bat
 
 | 步 | 做什么 | 判据 |
 |---|---|---|
-| 1 | 全量验收三件套：`run_tests.bat`、`validate_data`、`tools/check.bat` | 退出码全 0；主套 **21 文件 / 621 项**（`elemental_shield_test` 启用后） |
+| 1 | 全量验收三件套：`run_tests.bat`、`validate_data`、`tools/check.bat` | 退出码全 0；主套 **22 文件 / 641 项**（`elemental_shield_test` + `ai_order_test` 都启用后） |
 | 2 | `balance_sim --games 200 --seed 1` 与 `--games 100 --seed 42` 数字写进 README 状态段 | 与 `balance-report` 一致 |
 | 3 | README「怎么开一局（命令行）」段落：`launch_editor.bat` / 直接跑 godot 的路径都对 | 人工照着跑一遍 |
 | 4 | HANDOFF §0/§4/§7 收口到「M3 全部完成」；issue #4/#5/#6 全关（回帖带验收数字） | milestone M3 关闭率 100% |
@@ -2006,7 +2006,7 @@ $env:NO_PAUSE=1; cmd /c run_tests.bat
 
 | 项 | 判据 |
 |---|---|
-| 主套 | `run_tests.bat` ALL GREEN，**21 文件**（20 + `elemental_shield_test`），**621 项** |
+| 主套 | `run_tests.bat` ALL GREEN，**22 文件 / 641 项**（`560` + `data_test` 46→49 的 3 + 元素盾 58 + AI 指令卡 20） |
 | 数据 | `validate_data` 0 错 0 警，含 `敌人 4 种` |
 | 平衡 | `docs/balance-report.md` 含 §43.B.0 的镜像对局结论；胜率 45%–55% 是唯一可达区间（±5 个百分点，不是「偏离 8 点」那种写法） |
 | 反假绿 | 元素盾四组（§42.16 第 8 步）；M3.8a 两组：「`_score_order` 恒返回 -1 → 一张卡都不打 → [1] 红」「阈值改 0 → [2] 的过量惩罚断言红」 |
