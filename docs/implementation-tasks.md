@@ -1,8 +1,8 @@
 # 实现任务卡（每个文件要你写什么、用什么手段、怎么验收）
 
-> **▶ 现在只看这一节：搜索 `## 42.` 跳到末尾 —— 魔物元素盾。**
-> 施工步骤 = **§42.13 九步**，第一步是「第 0 步：先清掉上一版错误代码」；判据 §42.10；
-> 踩坑 §42.11；上一轮评审 §42.15；全部数值与破盾系数 §42.3。
+> **▶ 现在只看这一节： [§42.16 逐步作业单 · 第 1 步](docs/implementation-tasks.md#s4216-step1) —— 魔物元素盾。**
+> 九步总表与当前进度也在 §42.16 顶部。规格细节：数值 §42.3、结算顺序 §42.4、九步指引 §42.13、
+> 判据 §42.10、踩坑 §42.11、上一轮评审 §42.15。
 >
 > **本文件怎么读**（按顺序，读完前一站再往下）：
 >
@@ -28,7 +28,8 @@
 | 主套 | **20 个测试文件 / 560 项全绿**（`run_tests.bat`，PART 1 + PART 1.5 + PART 2） |
 | 红基线 | **`tests/pending/elemental_shield_test.gd`**：全绿时应执行 **51 项**，当前 **14 红**（Godot 口径 `共 22 项检查`、`run_tests` 口径 `23 checks / 14 failed`，两者恒差 1，见 §42.16）—— 这 14 条红就是本块的进度条，见 §42.14 |
 | 已完成 | M1 · M2 · P1 · P2 · M3.1 · M3.2 · M3.3 · M3.3b · M3.4（前置 + 卡池）· M3.5 · M3.6 · M3.7 |
-| **当前块** | **魔物元素盾（§42）** —— 独立吸收层，不是免疫；被反应按系数削、物理少量削、同属性不削、破盾 3 回合重生。**第 0 步已完成，正在做第 1 步（详案 §42.16）** |
+| **当前块** | **魔物元素盾（§42）** —— 独立吸收层，不是免疫；被反应按系数削、物理少量削、同属性不削、破盾 3 回合重生 |
+| **现在做** | [**第 1 步：`unit.gd` 数据结构 + 三个谓词**](docs/implementation-tasks.md#s4216-step1)（第 0 步已完成） |
 | 之后 | M3.8a（§43.A）→ M3.8 平衡（§43.B）→ M3.9 tag v0.3（§43.C）→ M4 十三块（§37 + §44） |
 | 卡池 | 20 种 / 展开 68 张；每张卡有独立 `limit`（缺省 4） |
 
@@ -1343,137 +1344,128 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 6. 第 5 步：`battle.gd` 三入口 + 重生挂点 + `_apply_aura` 例外。
 7. 第 6–9 步：数据（水法师）、`_check_enemies`、`data_test` 迁移、`elemental_shield_test` 八段、验收四件套 + 四组反假绿。
 
-### 42.16 逐步作业单（教练逐步骤下发，2026-12-02 起）
+### 42.16 逐步作业单
 
-> 本节按**你的实际进度**往下写，做完一步就在这里回填一行，别新开文档（m00779）。
-> 规格本身在 §42.3–§42.13，不重复；这里只写「这一步具体动哪几行、坑在哪、跑什么命令、看什么数」。
+> 每完成一步回来打勾。规格见 §42.3–§42.13，本节只写「动哪几行、签名、跑什么、看什么数」。
 
-#### 进度表（每完成一步由教练回填）
+#### 进度
 
-| 步 | 内容 | 状态 | 该步转绿的红 |
+| 步 | 内容 | 状态 | 验收（该步转绿） |
 |---|---|---|---|
-| 0 | 清掉上一版「盾 = 免疫变体」的代码 | ✅ 已完成（教练侧，2026-12-02） | — |
-| **1** | `unit.gd` 数据结构 + 三个谓词 + 三个常量 | **← 你现在做这步** | [1] 的 3 条 |
-| 2 | `unit.gd` 三个改旧方法（`add_or_refresh_aura` / `tick_auras` / `describe_auras`） | ⬜ | [7] 的 4 条 |
-| 3 | `unit.gd` 算法核心（`shield_break_rate` / `absorb_elemental_shield`） | ⬜ | [2][3][4][5] |
-| 4 | `damage.gd` 加返回字段 `reaction_type` | ⬜ | —（为第 5 步铺路） |
-| 5 | `battle.gd` 三入口接线 + 重生挂点 + `_apply_aura` 例外 | ⬜ | [6] |
-| 6 | `enemies.json` 水法师 + `validate_data._check_enemies()` | ⬜ | 「4 种敌人」 |
-| 7 | `tests/data_test.gd` 迁移（3 → 4 种敌人 + 盾/免疫双断言） | ⬜ | — |
-| 8 | 本文件全绿，`git mv` 进 `tests/` 启用 | ⬜ | 「覆盖不完整」 |
+| 0 | 清掉上一版「盾 = 免疫变体」的代码 | ✅ 教练已做 | — |
+| **1** | [`unit.gd` 数据结构 + 三个谓词](#s4216-step1) | **← 做这步** | [1] 3 条 |
+| 2 | [`unit.gd` 三个改旧方法](#s4216-step2) | ⬜ | [7] 4 条 |
+| 3 | [`unit.gd` 算法核心](#s4216-step3) | ⬜ | [2][3][4][5] |
+| 4 | [`damage.gd` 加 `reaction_type`](#s4216-step4) | ⬜ | — |
+| 5 | [`battle.gd` 接线 + 重生挂点](#s4216-step5) | ⬜ | [6] |
+| 6 | [`enemies.json` + `validate_data`](#s4216-step6) | ⬜ | 「4 种敌人」 |
+| 7 | [`data_test.gd` 迁移](#s4216-step7) | ⬜ | — |
+| 8 | [启用测试](#s4216-step8) | ⬜ | 「覆盖不完整」 |
 
-**第 0 步的结论（教练已做，你不用做）**：`git diff src/` 为空，`immune_source` / `is_static_immune` / `SHIELD_RESET` / `shield_reset_discount` / `"immune"` 键在 `src/` 里一处都不剩。地基是干净的 HEAD 版，直接在它上面写。
+第 0 步结论：`git diff src/` 为空，`immune_source` / `is_static_immune` / `SHIELD_RESET` 一处不剩。地基干净。
 
 ---
 
-#### 第 1 步：`src/core/unit.gd` —— 数据结构 + 三个谓词（**只做数据与查询，不碰战斗流程**）
+<a id="s4216-step1"></a>
+#### 第 1 步 · `src/core/unit.gd`：数据结构 + 三个谓词
 
-**只改这一个文件。** 目标是让 `from_dict()` 能认出盾、能让外面查得到盾，**还不要**去改 `add_or_refresh_aura` / `tick_auras` / `take_damage`。改动在 `unit.gd` 的这些位置：
+**只改 `src/core/unit.gd` 一个文件。** 不碰 `is_immune` / `take_damage` / `tick_auras` / `add_or_refresh_aura` / `describe_auras`。
 
-| 改哪 | 干什么 |
+**① 常量**（L10 `MAX_AMOUNT` 下方）
+
+| 名称 | 值 |
 |---|---|
-| L10–L11 常量区 | 加 `MAX_INNATE_AMOUNT := 20.0`、`SHIELD_HP_PER_U := 2.0`、`INNATE_REGEN_TURNS := 3` |
-| L28 的 `auras` 注释附近 / L32 后 | 加字段 `innate_template: Array = []`、`innate_timer: int = 0` |
-| L47–L55 `from_dict()` 的 auras 循环 | 多认 `"innate"` 键写进槽；且 `innate == true` 时**深拷贝**一份进 `innate_template` |
-| L121 `get_aura()` 之后 | 加三个谓词：`has_innate_shield(element_id)` / `active_innate_shields()` / `get_innate_shield(element_id)` |
+| `MAX_INNATE_AMOUNT` | `20.0` |
+| `SHIELD_HP_PER_U` | `2.0` |
+| `INNATE_REGEN_TURNS` | `3` |
 
-**三个判断点，都不是体力活，想清楚再敲：**
+**② 字段**（L32 `buffs` 之后）
 
-1. **模板为什么必须深拷贝。** 盾被打破时第 3 步会把这个槽从 `auras` 里 `remove_at()` 掉。如果模板元素和 `auras[i]` 是同一个 Dictionary 对象，槽一删，模板指向的东西也没了 —— 3 回合后重生不出任何盾，而**第 1 步完全不测重生，你看不出问题**，要到第 5–6 步才炸，那时你已经在三层之上继续盖楼了。所以要 `duplicate()` 出一份独立的。反过来也要想：普通附着槽要不要进模板？（§42.15-B4 就是这么翻的车：条件写成 `element != NONE`，于是**每个**普通附着都能「3 回合重生」，所有单位白得再生盾。条件必须是 `innate == true`。）
+| 字段 | 类型 | 初值 | 含义 |
+|---|---|---|---|
+| `innate_template` | `Array` | `[]` | innate 槽的**深拷贝**，重生照它恢复 |
+| `innate_timer` | `int` | `0` | 距重生还剩几回合；满盾时 == `INNATE_REGEN_TURNS` |
 
-2. **`innate_timer` 初值该是几。** 契约是「满盾时恒等于 `INNATE_REGEN_TURNS`，破盾时复位成 `INNATE_REGEN_TURNS`」（§42.3）。那么 `from_dict()` 读到有 innate 槽时它应该是 3；读到没有 innate 槽时呢？—— 想一想「没有盾的单位」在这个字段上被谁读过（第 6 步的 `tick_innate_shield` 第一件事就是「模板空 → return false」，模板空时 timer 是什么值其实不影响行为）。**结论自己定，但要能说出理由**；别留一个未定义状态（GDScript 声明成 `int = 0` 就行，别留 `null`，第 6 步要拿它做 `-= 1`）。
+**③ 三个新方法**（L121 `get_aura()` 之后）
 
-3. **`get_innate_shield()` 为什么必须返回「那个槽字典本身」而不是拷贝。** 第 3 步的 `absorb_elemental_shield()` 要直接改它的 `amount`。返回拷贝 = 扣盾量扣在空气上，盾量永远 12.00，测试红得莫名其妙。照抄 `get_aura()` 的既有约定（`unit.gd:116` 注释写着「返回的是数组里的那个字典本身，改它就是改状态」）。
-   顺带想清楚**它和 `get_aura()` 的区别**：`get_aura("water")` 会把「水法师的水盾」和「谁被挂了普通水附着」都返回；`get_innate_shield("water")` 只认 `innate == true` 的那一槽。所以过滤条件里必须有 `bool(a.get("innate", false))` —— **缺省 false 这一条是兼容性的全部**：现有 `cards.json` / `enemies.json` 一条 `innate` 都没有，靠缺省值才做到「一个老测试都不用改」。
-
-**`has_innate_shield` 与 `active_innate_shields` 的分工**：前者答「**这一面**在不在」（带 `element_id` 参数），后者答「身上**都有哪些**盾」（给日志/UI 用，返回数组）。`active_innate_shields()` 的实现几乎就是「过滤 `auras`」——**想一下它该返回槽本身还是拷贝**，然后跟 `get_innate_shield()` 保持同一种口径（同一份 `auras` 数据的两个视图，口径不一致以后一定出诡异 bug）。
-
-**跑什么、看什么：**
-
-```powershell
-# 1) 单文件跑本块红基线（约 20 秒，比全套快得多）
-& "C:\Users\LD\Desktop\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script res://tests/pending/elemental_shield_test.gd
-```
-
-**看什么数 —— 只认「失败条数」这一列，别被 `checks` 的两种口径绕进去：**
-
-| 出处 | 现在 | 第 1 步做完应该是 |
+| 签名 | 返回 | 说明 |
 |---|---|---|
-| Godot 自己打印的 `共 N 项检查，失败 M 项` | `共 22 项检查，失败 14 项` | `共 23 项检查，失败 11 项` |
-| `run_tests.bat` PART 1.5 的 `[PENDING] ... N checks / M failed` | `23 checks / 14 failed` | `24 checks / 11 failed` |
+| `has_innate_shield(element_id: String) -> bool` | 这**一面**盾在不在 | 只认 `innate` 槽 |
+| `active_innate_shields() -> Array` | 当前所有 innate 槽 | 返回**槽本身**的数组 |
+| `get_innate_shield(element_id: String) -> Dictionary` | 那一槽字典**本身**；没有返回 `{}` | 改它就是改盾量 |
 
-> **两个数为什么差 1**（先记下来，以后每步都要看）：`run_tests.bat` 的 `NCHK` = 「`[ok]` 行数 + `[FAIL]` 行数」，
-> 而 Godot 的 `checks` 只数走了 `_check()` 的；末尾「覆盖不完整」那条是直接 `failures += 1`、**不进 `checks`**，
-> 所以 `run_tests.bat` 的 `NCHK` 恒比 Godot 的 `checks` 大 1。**只盯 `failed`/`失败` 那个数字。**
->
-> 第 1 步的账，逐段算一遍（**这就是为什么必须看 `failed` 而不能看 `checks`**）：
->
-> | 段 | 现在（ok / 红） | 第 1 步后 | 变化原因 |
-> |---|---|---|---|
-> | [1] | 4 / 4 | **8 / 1** | `_require` 那条红消失、后面两条 `has_innate_shield` 真断言开始执行（ok +4）；`from_dict` 与 `template` 两条转绿。**只剩 `enemies.json 有 4 种敌人` 还红**，等第 6 步 |
-> | [2] | 0 / 1 | 0 / 1 | 等第 3 步 |
-> | [3]–[6] | 各 0 / 1 | 各 0 / 1 | 等第 3、5 步 |
-> | [7] | 1 / 4 | 1 / 4 | 等第 2 步 |
-> | [8] | 4 / 0 | 4 / 0 | 已经绿 |
-> | 末尾覆盖检查 | 0 / 1 | 0 / 1 | 等第 8 步 |
-> | **合计行数（ok + 红）** | **9 + 14 = 23** | **13 + 11 = 24** | 这就是 `run_tests` 的 NCHK |
-> | **Godot 的 `checks`** | 22 | **23** | 恒比上排小 1 |
->
-> **对不上就是有段被静默跳过，别改 `EXPECTED_CHECKS` 去迁就。**
->
-> 上表这组数字**不是估的**：教练在 `git worktree` 里的参考实现上实测过一遍（主套 20 文件也复验全绿），
-> 结果就是 `共 23 项检查，失败 11 项` / `24 checks / 11 failed`。你的实现走了不同路线但数字必须一致 —— 不一致就是漏了断言。
+**④ `from_dict()` 的 auras 循环**（L47–L55）加三件事
 
-| 该步转绿 | 说明 |
+1. 多读 `"innate"` 键，写进槽字典（普通槽也显式写 `"innate": false`）
+2. `innate == true` 时 `duplicate()` 一份 append 进 `innate_template`
+3. 循环后：模板非空 → `innate_timer = INNATE_REGEN_TURNS`，否则 `0`
+
+**三个判断点**（要能说出理由，不是照抄）
+
+| 问题 | 答案 |
 |---|---|
-| `from_dict 认出了 innate: true` | 槽字典里真的有 `innate: true` |
-| `innate_template 存了 1 份盾的模板` | 模板数组长度 1，不是 `<null>` |
-| `[1]：...还没有 has_innate_shield()` 消失 | 换成 `has_innate_shield(water)` 真 / `has_innate_shield(fire)` 假 |
+| 模板为什么必须深拷贝 | 破盾时槽被 `remove_at()`，共享引用会连模板一起没 → 第 6 步重生不出来，而第 1 步测不到 |
+| 普通附着槽要不要进模板 | 不要。只 `innate == true`。写成「非 NONE 就进」= 所有单位白得再生盾（§42.15-B4 翻车点） |
+| `get_innate_shield` 为什么返回槽本身 | 第 3 步要直接改 `amount`；返回拷贝 = 扣盾扣在空气上 |
 
-**必须仍然通过的**（这两条是本块的立身之本，绿了才算没走错路）：
-- `is_immune(water) 是假 —— 盾绝不能走免疫短路`
-- `水法师的 immunities 是空的（盾不是免疫）`
-
-**还会红的（正常，别去动）**：`[2]–[7]` 的方法还没写、`enemies.json 有 4 种敌人（实际 3）`。它们分别等第 3、2、6 步。
+**验收**
 
 ```powershell
-# 2) 主套必须仍然 560/560 全绿（第 1 步不碰任何战斗流程，一行都不该动）
+# A) 红基线（约 20 秒）
+& "C:\Users\LD\Desktop\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script res://tests/pending/elemental_shield_test.gd
+# B) 主套（必须仍 560/560）
 $env:NO_PAUSE=1; cmd /c run_tests.bat
 ```
 
-主套如果红了 → 说明你顺手改了别的东西，**先回滚再看**，别在红的基础上继续（这是 §42.13 反复强调的顺序）。
-
-**自查三条**（做完自己过一遍，再叫我 review）：
-
-1. `git diff src/` 里只有 `unit.gd` 一个文件；
-2. `git diff src/core/unit.gd` 里**没有**改动 `is_immune()`、`take_damage()`、`tick_auras()`、`add_or_refresh_aura()`、`describe_auras()` 这五个函数（第 1 步一律不碰）；
-3. `from_dict` 里 `immunities` 还是**只 append 一遍**（§42.15-B6 那个坑）。
-
-**交给我时给什么**：`git diff src/core/unit.gd` 的输出（或直接说「第 1 步改完了」）。我会复核 diff、独立跑红基线 + 主套、再故意改坏一处验证测试是真红（反假绿），然后在这里回填进度表并下发第 2 步。
-
-#### 第 1 步的参考答案（**不要照抄，写完再看**）
-
-> 教练为了校验上表的数字在 worktree 里实现过一份，放在这里供你**对答案**。
-> **先自己写完、跑出数字、再来看这里对差异** —— 直接抄就废掉这个练习了（HANDOFF §2.1 第 5 条）。
-> 重点看的是**三个判断点你的结论和这里是否一致**，不是代码写法。
-
-| 判断点 | 参考做法 | 为什么 |
+| 出处 | 现在 | 第 1 步后 |
 |---|---|---|
-| 常量放哪 | 紧挨 `MAX_AMOUNT` / `MAX_AURAS` 那两行下方 | 三个常量都是「盾」这一个概念的，跟普通附着上限放一起，读的人一眼看到对比 |
-| `innate_template` 存什么 | `slot.duplicate()` —— **一份独立字典** | 槽被 `remove_at()` 时模板不能跟着没 |
-| 槽字典要不要写 `innate` 键 | **要**，普通槽也要显式写 `"innate": false` | 第 2、7 步到处要读这个键；缺省值靠 `a.get("innate", false)` 兜，但**写出来**能让第 7 段的「新加的普通槽显式写了 innate = false」直接过 |
-| `innate_timer` 初值 | 有 innate 槽 → `INNATE_REGEN_TURNS`；没有 → `0` | 满盾契约要求恒等于 3；无盾时该值不会被读到（`tick_innate_shield` 先判模板空） |
-| `get_innate_shield` 返回什么 | `return a`（槽本身） | 第 3 步要直接改 `amount`；照抄 `get_aura()` 约定 |
-| `active_innate_shields` 返回什么 | 槽本身的数组（`out.append(a)`） | 和 `get_innate_shield` 同口径 |
-| `has_innate_shield` 怎么实现 | `return not get_innate_shield(element_id).is_empty()` | 复用，别再写一遍循环（写两遍以后改一处漏一处） |
+| Godot `共 N 项检查，失败 M 项` | `22 / 14` | `23 / 11` |
+| `run_tests` `[PENDING] N checks / M failed` | `23 / 14` | `24 / 11` |
 
-**一个容易忽略的细节**：`from_dict` 里 `innate_template.clear()` 要写 —— 因为 `from_dict` 是静态工厂、每次新建 Unit，理论上不清也空，但 `Unit.new()` 之后如果被复用过（现在的代码没有，将来可能有）就会残留。写上不花钱。
+> 两个口径恒差 1（末尾「覆盖不完整」直接 `failures += 1`，不进 `checks`）。**只盯失败数：14 → 11。**
+> 这组数字是教练在 worktree 参考实现上实测的，不是估的。
 
-**另一个**：`innate_timer` 用 `if/else` 别用三元 `A if cond else B` 赋值给 **已声明类型的 int 字段**时是安全的，但如果你写成 `newu.innate_timer = INNATE_REGEN_TURNS if ... else 0`，GDScript 类型推断偶尔会抱怨；写成 `if/else` 两块最稳。<br>
-（这不是必须，只是省得你为一个类型推断警告 debug 五分钟。）
+转绿 3 条：`from_dict 认出了 innate: true`、`innate_template 存了 1 份盾的模板`、`[1] ... has_innate_shield()` 消失（换成 water 真 / fire 假）。
+
+必须仍绿（本块立身之本）：`is_immune(water) 是假`、`immunities 是空的`。
+
+**自查**：`git diff src/` 只有 `unit.gd`；上面那五个函数一行没动；`immunities` 只 append 一遍。
+
+**交作业**：说一句「第 1 步改完了」。教练复核 diff + 跑两条命令 + 反假绿，然后回填进度表。
+
+**对答案**（先自己写完跑出数字，再看）
+
+| 判断点 | 参考做法 |
+|---|---|
+| 槽要不要写 `innate: false` | 要，普通槽也显式写，第 7 段断言直接过 |
+| `active_innate_shields` 返回什么 | `out.append(a)` 槽本身，和 `get_innate_shield` 同口径 |
+| `has_innate_shield` 怎么实现 | `return not get_innate_shield(element_id).is_empty()`，别写第二遍循环 |
+| `innate_timer` 用三元还是 if/else | if/else 两块，省得 GDScript 类型推断抱怨 |
 
 ---
 
+<a id="s4216-step2"></a>
+#### 第 2 步 · `unit.gd` 三个改旧方法（待下发）
+
+<a id="s4216-step3"></a>
+#### 第 3 步 · `unit.gd` 算法核心（待下发）
+
+<a id="s4216-step4"></a>
+#### 第 4 步 · `damage.gd`（待下发）
+
+<a id="s4216-step5"></a>
+#### 第 5 步 · `battle.gd`（待下发）
+
+<a id="s4216-step6"></a>
+#### 第 6 步 · 数据与校验器（待下发）
+
+<a id="s4216-step7"></a>
+#### 第 7 步 · `data_test.gd` 迁移（待下发）
+
+<a id="s4216-step8"></a>
+#### 第 8 步 · 启用测试（待下发）
+
+---
 
 ## 43. M3 后续块细化：M3.8a / M3.8 / M3.9 · 2026-11-27
 
