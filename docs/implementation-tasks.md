@@ -26,7 +26,7 @@
 | | |
 |---|---|
 | 主套 | **20 个测试文件 / 560 项全绿**（`run_tests.bat`，PART 1 + PART 1.5 + PART 2） |
-| 红基线 | **`tests/pending/elemental_shield_test.gd` 51 项 / 当前 14 红**（PART 1.5 只报告、不判失败）—— 这 14 条红就是本块的进度条，见 §42.14 |
+| 红基线 | **`tests/pending/elemental_shield_test.gd`**：全绿时应执行 **51 项**，当前 **14 红**（Godot 口径 `共 22 项检查`、`run_tests` 口径 `23 checks / 14 failed`，两者恒差 1，见 §42.16）—— 这 14 条红就是本块的进度条，见 §42.14 |
 | 已完成 | M1 · M2 · P1 · P2 · M3.1 · M3.2 · M3.3 · M3.3b · M3.4（前置 + 卡池）· M3.5 · M3.6 · M3.7 |
 | **当前块** | **魔物元素盾（§42）** —— 独立吸收层，不是免疫；被反应按系数削、物理少量削、同属性不削、破盾 3 回合重生。**第 0 步已完成，正在做第 1 步（详案 §42.16）** |
 | 之后 | M3.8a（§43.A）→ M3.8 平衡（§43.B）→ M3.9 tag v0.3（§43.C）→ M4 十三块（§37 + §44） |
@@ -43,7 +43,7 @@
 | 26b | **M3.4 前置：AI 选目标**（任务卡 §39） | 1 | ★★★ | `ai_guard_test` 14 项 | [x] 499/499，见 §39.9 |
 | 27 | M3.5 卡组构筑（39+1） | 1 | ★★ | `deck_build_test` 13 项 | [x] |
 | 28 | **M3.6 元素 v3 多槽 + 每卡独立 limit**（任务卡 §41） | 4 | ★★★★ | `aura_v3_test` 59 项 | [x] 560/560，见 §41.7 |
-| **28b** | **魔物元素盾（§42）** | 4 | ★★★ | `elemental_shield_test` **51 项**（红基线已就位：23 checks / **14 红** / 0 script errors） | **[~] ← 当前块，第 1 步开工（§42.16）** |
+| **28b** | **魔物元素盾（§42）** | 4 | ★★★ | `elemental_shield_test` **51 项**（红基线已就位：`23 checks / 14 failed / 0 script errors`） | **[~] ← 当前块，第 1 步开工（§42.16）** |
 | 29 | M3.7 通用 stat 系统 | 1 | ★★★ | stat_mod 7 + stat_system 18 | [x] |
 | 30 | M3.8a AI 打指令卡（§43.A） | 2 | ★★★ | `tests/pending/ai_order_test.gd` 约 14 项 + 10 seed 对照 | [ ] |
 | 31 | M3.8 平衡（§43.B，前置是先手补偿） | 3 | ★★★ | `docs/balance-report.md` + 胜率 45–55% 且先手两侧达标 | [ ] |
@@ -1110,7 +1110,7 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 
 ### 42.9 测试计划
 
-**新增 `tests/pending/elemental_shield_test.gd`**（约 **30–34 项**，`EXPECTED_CHECKS` 先跑再对齐）：
+**新增 `tests/pending/elemental_shield_test.gd`**（下表「约条数」是初版估算；**实际已写成 51 项 / `EXPECTED_CHECKS := 51`**，2026-12-02 就位，见 §42.14）：
 
 | 段 | 覆盖什么 | 约条数 |
 |---|---|---|
@@ -1395,12 +1395,30 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 & "C:\Users\LD\Desktop\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script res://tests/pending/elemental_shield_test.gd
 ```
 
-期望从 `23 checks / 14 failed` 变成 **`24 checks / 11 failed / 0 script errors`**。逐条看应该是：
+**看什么数 —— 只认「失败条数」这一列，别被 `checks` 的两种口径绕进去：**
 
-> **数字怎么来的**（对不上就是有段被静默跳过，别改 `EXPECTED_CHECKS` 去迁就）：
-> [1] 段现在是 8 项（含 `_require` 那条红）→ 改完 9 项（`_require` 那条红消失 −1，后面两条真断言开始执行 +2）；
-> [2]–[6] 各 1 项、[7] 5 项、[8] 4 项、末尾「覆盖不完整」1 项，都不变。合计 `9+1+1+1+1+1+5+4+1 = 24`。
-> 失败从 14 → 11：`from_dict` / 模板 / `[1]` 谓词 三条转绿。
+| 出处 | 现在 | 第 1 步做完应该是 |
+|---|---|---|
+| Godot 自己打印的 `共 N 项检查，失败 M 项` | `共 22 项检查，失败 14 项` | `共 24 项检查，失败 11 项` |
+| `run_tests.bat` PART 1.5 的 `[PENDING] ... N checks / M failed` | `23 checks / 14 failed` | `25 checks / 11 failed` |
+
+> **两个数为什么差 1**（先记下来，以后每步都要看）：`run_tests.bat` 的 `NCHK` = 「`[ok]` 行数 + `[FAIL]` 行数」，
+> 而 Godot 的 `checks` 只数走了 `_check()` 的；末尾「覆盖不完整」那条是直接 `failures += 1`、**不进 `checks`**，
+> 所以 `run_tests.bat` 的 `NCHK` 恒比 Godot 的 `checks` 大 1。**只盯 `failed`/`失败` 那个数字。**
+>
+> 第 1 步的账，逐段算一遍（**这就是为什么必须看 `failed` 而不能看 `checks`**）：
+>
+> | 段 | 现在（项 / 红） | 第 1 步后 | 变化原因 |
+> |---|---|---|---|
+> | [1] | 8 / 4 | **10 / 1** | `_require` 不再红、不再 `return` → 段内后两条 `has_innate_shield` 真断言开始执行（+2 项）；`innate: true` 与 `template` 两条转绿 |
+> | [2]–[6] | 各 1 / 各 1 | 不变（5 / 5） | 等第 3、5 步 |
+> | [7] | 5 / 4 | 不变（5 / 4） | 等第 2 步 |
+> | [8] | 4 / 0 | 不变（4 / 0） | 已经绿 |
+> | 末尾覆盖检查 | — / 1 | — / 1 | 等第 8 步 |
+> | **合计（Godot `checks`）** | **22 / 14** | **24 / 11** | |
+> | **合计（`run_tests` NCHK = ok + FAIL）** | **23 / 14** | **25 / 11** | 恒比上排大 1 |
+>
+> **对不上就是有段被静默跳过，别改 `EXPECTED_CHECKS` 去迁就。**
 
 | 该步转绿 | 说明 |
 |---|---|
