@@ -26,8 +26,9 @@
 | | |
 |---|---|
 | 主套 | **20 个测试文件 / 560 项全绿**（`run_tests.bat`，PART 1 + PART 1.5 + PART 2） |
+| 红基线 | **`tests/pending/elemental_shield_test.gd` 51 项 / 当前 14 红**（PART 1.5 只报告、不判失败）—— 这 14 条红就是本块的进度条，见 §42.14 |
 | 已完成 | M1 · M2 · P1 · P2 · M3.1 · M3.2 · M3.3 · M3.3b · M3.4（前置 + 卡池）· M3.5 · M3.6 · M3.7 |
-| **当前块** | **魔物元素盾（§42）** —— 独立吸收层，不是免疫；被反应按系数削、物理少量削、同属性不削、破盾 3 回合重生 |
+| **当前块** | **魔物元素盾（§42）** —— 独立吸收层，不是免疫；被反应按系数削、物理少量削、同属性不削、破盾 3 回合重生。**第 0 步已完成，正在做第 1 步（详案 §42.16）** |
 | 之后 | M3.8a（§43.A）→ M3.8 平衡（§43.B）→ M3.9 tag v0.3（§43.C）→ M4 十三块（§37 + §44） |
 | 卡池 | 20 种 / 展开 68 张；每张卡有独立 `limit`（缺省 4） |
 
@@ -42,7 +43,7 @@
 | 26b | **M3.4 前置：AI 选目标**（任务卡 §39） | 1 | ★★★ | `ai_guard_test` 14 项 | [x] 499/499，见 §39.9 |
 | 27 | M3.5 卡组构筑（39+1） | 1 | ★★ | `deck_build_test` 13 项 | [x] |
 | 28 | **M3.6 元素 v3 多槽 + 每卡独立 limit**（任务卡 §41） | 4 | ★★★★ | `aura_v3_test` 59 项 | [x] 560/560，见 §41.7 |
-| **28b** | **魔物元素盾（§42）** | 4 | ★★★ | `tests/pending/elemental_shield_test.gd`（约 32 项，待写） | **[ ] ← 当前块** |
+| **28b** | **魔物元素盾（§42）** | 4 | ★★★ | `elemental_shield_test` **51 项**（红基线已就位：23 checks / **14 红** / 0 script errors） | **[~] ← 当前块，第 1 步开工（§42.16）** |
 | 29 | M3.7 通用 stat 系统 | 1 | ★★★ | stat_mod 7 + stat_system 18 | [x] |
 | 30 | M3.8a AI 打指令卡（§43.A） | 2 | ★★★ | `tests/pending/ai_order_test.gd` 约 14 项 + 10 seed 对照 | [ ] |
 | 31 | M3.8 平衡（§43.B，前置是先手补偿） | 3 | ★★★ | `docs/balance-report.md` + 胜率 45–55% 且先手两侧达标 | [ ] |
@@ -1341,6 +1342,92 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 5. 第 4 步：`damage.gd` 只加 `reaction_type`。**判据**：`damage_test` 23 项全绿、D5 四项一点没变。
 6. 第 5 步：`battle.gd` 三入口 + 重生挂点 + `_apply_aura` 例外。
 7. 第 6–9 步：数据（水法师）、`_check_enemies`、`data_test` 迁移、`elemental_shield_test` 八段、验收四件套 + 四组反假绿。
+
+### 42.16 逐步作业单（教练逐步骤下发，2026-12-02 起）
+
+> 本节按**你的实际进度**往下写，做完一步就在这里回填一行，别新开文档（m00779）。
+> 规格本身在 §42.3–§42.13，不重复；这里只写「这一步具体动哪几行、坑在哪、跑什么命令、看什么数」。
+
+#### 进度表（每完成一步由教练回填）
+
+| 步 | 内容 | 状态 | 该步转绿的红 |
+|---|---|---|---|
+| 0 | 清掉上一版「盾 = 免疫变体」的代码 | ✅ 已完成（教练侧，2026-12-02） | — |
+| **1** | `unit.gd` 数据结构 + 三个谓词 + 三个常量 | **← 你现在做这步** | [1] 的 3 条 |
+| 2 | `unit.gd` 三个改旧方法（`add_or_refresh_aura` / `tick_auras` / `describe_auras`） | ⬜ | [7] 的 4 条 |
+| 3 | `unit.gd` 算法核心（`shield_break_rate` / `absorb_elemental_shield`） | ⬜ | [2][3][4][5] |
+| 4 | `damage.gd` 加返回字段 `reaction_type` | ⬜ | —（为第 5 步铺路） |
+| 5 | `battle.gd` 三入口接线 + 重生挂点 + `_apply_aura` 例外 | ⬜ | [6] |
+| 6 | `enemies.json` 水法师 + `validate_data._check_enemies()` | ⬜ | 「4 种敌人」 |
+| 7 | `tests/data_test.gd` 迁移（3 → 4 种敌人 + 盾/免疫双断言） | ⬜ | — |
+| 8 | 本文件全绿，`git mv` 进 `tests/` 启用 | ⬜ | 「覆盖不完整」 |
+
+**第 0 步的结论（教练已做，你不用做）**：`git diff src/` 为空，`immune_source` / `is_static_immune` / `SHIELD_RESET` / `shield_reset_discount` / `"immune"` 键在 `src/` 里一处都不剩。地基是干净的 HEAD 版，直接在它上面写。
+
+---
+
+#### 第 1 步：`src/core/unit.gd` —— 数据结构 + 三个谓词（**只做数据与查询，不碰战斗流程**）
+
+**只改这一个文件。** 目标是让 `from_dict()` 能认出盾、能让外面查得到盾，**还不要**去改 `add_or_refresh_aura` / `tick_auras` / `take_damage`。改动在 `unit.gd` 的这些位置：
+
+| 改哪 | 干什么 |
+|---|---|
+| L10–L11 常量区 | 加 `MAX_INNATE_AMOUNT := 20.0`、`SHIELD_HP_PER_U := 2.0`、`INNATE_REGEN_TURNS := 3` |
+| L28 的 `auras` 注释附近 / L32 后 | 加字段 `innate_template: Array = []`、`innate_timer: int = 0` |
+| L47–L55 `from_dict()` 的 auras 循环 | 多认 `"innate"` 键写进槽；且 `innate == true` 时**深拷贝**一份进 `innate_template` |
+| L121 `get_aura()` 之后 | 加三个谓词：`has_innate_shield(element_id)` / `active_innate_shields()` / `get_innate_shield(element_id)` |
+
+**三个判断点，都不是体力活，想清楚再敲：**
+
+1. **模板为什么必须深拷贝。** 盾被打破时第 3 步会把这个槽从 `auras` 里 `remove_at()` 掉。如果模板元素和 `auras[i]` 是同一个 Dictionary 对象，槽一删，模板指向的东西也没了 —— 3 回合后重生不出任何盾，而**第 1 步完全不测重生，你看不出问题**，要到第 5–6 步才炸，那时你已经在三层之上继续盖楼了。所以要 `duplicate()` 出一份独立的。反过来也要想：普通附着槽要不要进模板？（§42.15-B4 就是这么翻的车：条件写成 `element != NONE`，于是**每个**普通附着都能「3 回合重生」，所有单位白得再生盾。条件必须是 `innate == true`。）
+
+2. **`innate_timer` 初值该是几。** 契约是「满盾时恒等于 `INNATE_REGEN_TURNS`，破盾时复位成 `INNATE_REGEN_TURNS`」（§42.3）。那么 `from_dict()` 读到有 innate 槽时它应该是 3；读到没有 innate 槽时呢？—— 想一想「没有盾的单位」在这个字段上被谁读过（第 6 步的 `tick_innate_shield` 第一件事就是「模板空 → return false」，模板空时 timer 是什么值其实不影响行为）。**结论自己定，但要能说出理由**；别留一个未定义状态（GDScript 声明成 `int = 0` 就行，别留 `null`，第 6 步要拿它做 `-= 1`）。
+
+3. **`get_innate_shield()` 为什么必须返回「那个槽字典本身」而不是拷贝。** 第 3 步的 `absorb_elemental_shield()` 要直接改它的 `amount`。返回拷贝 = 扣盾量扣在空气上，盾量永远 12.00，测试红得莫名其妙。照抄 `get_aura()` 的既有约定（`unit.gd:116` 注释写着「返回的是数组里的那个字典本身，改它就是改状态」）。
+   顺带想清楚**它和 `get_aura()` 的区别**：`get_aura("water")` 会把「水法师的水盾」和「谁被挂了普通水附着」都返回；`get_innate_shield("water")` 只认 `innate == true` 的那一槽。所以过滤条件里必须有 `bool(a.get("innate", false))` —— **缺省 false 这一条是兼容性的全部**：现有 `cards.json` / `enemies.json` 一条 `innate` 都没有，靠缺省值才做到「一个老测试都不用改」。
+
+**`has_innate_shield` 与 `active_innate_shields` 的分工**：前者答「**这一面**在不在」（带 `element_id` 参数），后者答「身上**都有哪些**盾」（给日志/UI 用，返回数组）。`active_innate_shields()` 的实现几乎就是「过滤 `auras`」——**想一下它该返回槽本身还是拷贝**，然后跟 `get_innate_shield()` 保持同一种口径（同一份 `auras` 数据的两个视图，口径不一致以后一定出诡异 bug）。
+
+**跑什么、看什么：**
+
+```powershell
+# 1) 单文件跑本块红基线（约 20 秒，比全套快得多）
+& "C:\Users\LD\Desktop\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script res://tests/pending/elemental_shield_test.gd
+```
+
+期望从 `23 checks / 14 failed` 变成 **`24 checks / 11 failed / 0 script errors`**。逐条看应该是：
+
+> **数字怎么来的**（对不上就是有段被静默跳过，别改 `EXPECTED_CHECKS` 去迁就）：
+> [1] 段现在是 8 项（含 `_require` 那条红）→ 改完 9 项（`_require` 那条红消失 −1，后面两条真断言开始执行 +2）；
+> [2]–[6] 各 1 项、[7] 5 项、[8] 4 项、末尾「覆盖不完整」1 项，都不变。合计 `9+1+1+1+1+1+5+4+1 = 24`。
+> 失败从 14 → 11：`from_dict` / 模板 / `[1]` 谓词 三条转绿。
+
+| 该步转绿 | 说明 |
+|---|---|
+| `from_dict 认出了 innate: true` | 槽字典里真的有 `innate: true` |
+| `innate_template 存了 1 份盾的模板` | 模板数组长度 1，不是 `<null>` |
+| `[1]：...还没有 has_innate_shield()` 消失 | 换成 `has_innate_shield(water)` 真 / `has_innate_shield(fire)` 假 |
+
+**必须仍然通过的**（这两条是本块的立身之本，绿了才算没走错路）：
+- `is_immune(water) 是假 —— 盾绝不能走免疫短路`
+- `水法师的 immunities 是空的（盾不是免疫）`
+
+**还会红的（正常，别去动）**：`[2]–[7]` 的方法还没写、`enemies.json 有 4 种敌人（实际 3）`。它们分别等第 3、2、6 步。
+
+```powershell
+# 2) 主套必须仍然 560/560 全绿（第 1 步不碰任何战斗流程，一行都不该动）
+$env:NO_PAUSE=1; cmd /c run_tests.bat
+```
+
+主套如果红了 → 说明你顺手改了别的东西，**先回滚再看**，别在红的基础上继续（这是 §42.13 反复强调的顺序）。
+
+**自查三条**（做完自己过一遍，再叫我 review）：
+
+1. `git diff src/` 里只有 `unit.gd` 一个文件；
+2. `git diff src/core/unit.gd` 里**没有**改动 `is_immune()`、`take_damage()`、`tick_auras()`、`add_or_refresh_aura()`、`describe_auras()` 这五个函数（第 1 步一律不碰）；
+3. `from_dict` 里 `immunities` 还是**只 append 一遍**（§42.15-B6 那个坑）。
+
+**交给我时给什么**：`git diff src/core/unit.gd` 的输出（或直接说「第 1 步改完了」）。我会复核 diff、独立跑红基线 + 主套、再故意改坏一处验证测试是真红（反假绿），然后在这里回填进度表并下发第 2 步。
 
 ---
 
