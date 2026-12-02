@@ -1902,7 +1902,7 @@ git add tests\elemental_shield_test.gd tests\elemental_shield_test.gd.uid
 
 `status_test` / `keywords_test` / `deck_test` / `battle_m2_test` / `opening_test` 这五个文件用 `b.setup(player, enemies, DataLoader.load_cards(), table, seed)`，牌组是**全卡池（含火球）**。AI 一旦会打牌，就会用火球把测试摆上去的木桩打死。
 
-→ **这 5 个文件的改动教练已经提前落好并推送了**（`_unit_only_cards()` 只取单位卡；`opening_test:162` 那条改判牌库数）。你 `git pull` 下来就是对的，**不要碰 `tests/`**。如果第 5 步之后这五个文件还红，先 `git status` 看是不是本地又改了 `tests/`。
+→ **这 5 个文件的改动教练已经提前落好并推送了**（`_unit_only_cards()` 只取单位卡；`opening_test:162` 那条改判牌库数）。你 `git pull` 下来就是对的，**不要碰 `tests/`**。如果做到第 2 步（`_ai()` 里调用 `_ai_play_orders`）之后这五个文件还红，先 `git status` 看是不是本地又改了 `tests/`。
 
 #### 43.A.3 三步施工
 
