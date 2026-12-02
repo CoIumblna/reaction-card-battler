@@ -1271,7 +1271,31 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 
 ### 42.14 落地记录
 
-（实现并验收后在此回填：实测项数、提交、四组反假绿红了几项、水法师实测数值。）
+**2026-12-02 红基线就位**（`tests/pending/elemental_shield_test.gd`，commit `27a34f5`）：
+
+| 项 | 值 |
+|---|---|
+| 八段 / 总项数 | 51 项（`EXPECTED_CHECKS := 51`） |
+| 当前状态 | `[PENDING]` 14 红 / 0 SCRIPT ERROR（第 1–7 步都还没做，正常） |
+| 第 0 步核对 | `git diff src/` 为空 —— 上一版「盾 = 免疫变体」的代码已全撤，`immune_source` / `is_static_immune` 在两个文件里都不再出现 |
+| 主套 | 20 file 全绿不变（`tests/pending/` 不进主套） |
+
+红基线现在的 14 条红，正好是这七步的验收清单，**一条一条转绿就是进度条**：
+
+| 红在哪 | 由第几步转绿 |
+|---|---|
+| `enemies.json` 有 4 种敌人（实际 3） | 第 6 步 |
+| `from_dict` 认出了 `innate: true` / `innate_template` 存了模板 | 第 1 步 |
+| `[1]` 没有 `has_innate_shield()` | 第 1 步 |
+| `[2][3][4][5]` 没有 `absorb_elemental_shield()` | 第 3 步（第 5 步接线后才会真正验到三入口） |
+| `[6]` 没有 `tick_innate_shield()` | 第 3 步（方法）+ 第 5 步（挂进 `_settle_status`） |
+| 放弃附着时盾量没动 / 同元素不合并 / 满槽挤普通槽 / 新槽写 `innate:false` | 第 2 步 |
+| 覆盖不完整（22 ≠ 51，因为上面几段提前 return 了） | 全部做完自动消 |
+
+> 注意 `[2][3][4][5]` 最后两条断言（"盾还在" / "连跑 5 回合仍在"）依赖第 2 步的 `tick_auras` 跳过 innate，
+> 只做第 3 步不做第 2 步的话它们会红 —— 这是故意的，别去改测试迁就自己。
+
+（实现并验收后在此继续回填：四组反假绿红了几项、水法师实测数值、最终主套项数。）
 
 ### 42.15 第一轮评审（2026-11-27，学员 WIP，按旧规格写的）
 
