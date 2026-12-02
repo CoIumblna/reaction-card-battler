@@ -2165,3 +2165,273 @@ tools\preflight.bat
 
 ---
 
+## 45. 常态特效 / 总部卡 / 牌组构筑（M3.10 数据层）· 2026-12-02
+
+> 这一节回答一个问题：**规格里原来没有「单位能带常态特效」这件事，现在有了，跑在哪、谁写什么、怎么验收。**
+> 数据表与制作器**已完成并推送**（commit `3743451`），`src/core` 侧还是空的 —— 本节下面的作业就是你的。
+> 老规矩：给签名、给判据、给坑，函数体自己写；`src/` 不派子 agent。
+
+### 45.1 为什么这么设计（先说清楚，别自己发明第四种写法）
+
+原来的 `keywords` 只能表达「有没有这个能力」（闪击 / 护卫，布尔），表达不了「**什么时候**、**对谁**、**多少**」。
+KARDS 的常态特效恰恰全是带数值带时机的：
+
+| KARDS 实例 | 时机 | 作用域 | 数值 |
+|---|---|---|---|
+| 豹式坦克 A 型 | **移动进前线** | 对手 | 下回合不抽牌 |
+| 第 361 非洲兵团 | 移动进前线 | 敌方 HQ | 3 点伤害 |
+| 第 10 工兵营 | 常驻 | 相邻友军 | 攻击 +2 |
+| M8 灰狗 | 常驻（且仅在前线时） | 全体友军 | 攻击 +1 |
+| Heavy Armor (X) | 常驻 | 自己 | 受伤 -X |
+| Shock | 第一次攻击 | 自己 | 敌人不反击 |
+| Mobilize | 我方回合开始 | 自己 | 攻防 +1（受伤后失去） |
+
+于是拆成**三个正交维度 + 一批扁平参数**：
+
+```
+trigger（什么时候） × scope（对谁） × kind（干什么）  +  value / stat / card_id / cost / once / condition
+```
+
+好处：加一种新特效 = 在 `data/tables/effects.json` 里加一行 JSON，**不用改代码**；
+只有引入全新的 `kind`（比如「偷牌」「复制」）才动 `src/core`，那时三处一起加（见 45.5）。
+
+### 45.2 数据表契约（这两张表已存在，**只读**，要加内容用制作器加）
+
+**`data/tables/effects.json`**，顶层 `{"_note": ..., "_field_help": {...}, "effects": [ ... ]}`：
+
+| 字段 | 必填 | 取值 | 说明 |
+|---|---|---|---|
+| `id` | ✓ | 小写标识符 | 卡上 `abilities` 引用它 |
+| `name` | ✓ | 中文 | 卡面显示 |
+| `desc` | | 中文 | 一句话规则，卡面/预览用 |
+| `trigger` | ✓ | 见 45.3 | 什么时候触发 |
+| `scope` | ✓ | 见 45.3 | 对谁生效 |
+| `kind` | ✓ | 见 45.3 | 干什么 |
+| `value` | 视 kind | int | 伤害 / 加减值 / 抽牌数 / 减伤点数 |
+| `stat` | kind=stat_mod 必填 | `attack` / `defense` | 加哪个属性 |
+| `value_defense` | | int | stat_mod 同时给防御加多少 |
+| `card_id` | kind=add_card 必填 | cards.json 的 id | 加哪张卡 |
+| `cost` | trigger=active 必填 | int | 发动花多少能量 |
+| `once` | | bool | 一生只触发一次（如冲击） |
+| `once_per_turn` | active 必须 true | bool | 每回合一次 |
+| `condition` | | `self_in_front` | 只有自己在前线时才生效 |
+| `src` | | 中文 | **出处**（哪张 KARDS 卡、哪次改动），只给人看，代码不读 |
+| `implemented` | | bool | **false = 只有数据、代码还没认**（当前 15 条全 false） |
+
+顶层还有 `schema_version` 与 `_field_help`（字段说明，制作器会读它做提示），改字段别动这两个键。
+
+**`data/tables/hqs.json`**：`{ "hqs": [ {id, name, type:"hq", element, defense, abilities:[...], desc} ] }`。
+总部**不是普通卡**：一个牌组带 1 张、**不进牌库、不占 39 张**、开局自动部署到己方支援线 **0 号格**（`Board.HQ_SLOT`）、
+打空即输。`abilities` 里既能写常驻特效，也能写 `trigger: "active"` 的主动技能。
+
+**牌组文件**现在多一个 `hq` 字段：`{ "name": ..., "hq": "<hqs.json 的 id>", "cards": [{id, count}, ...] }`。
+`cards` 仍然必须**正好 39 张**（`CardLib.DECK_SIZE`），总部不参与计数。
+
+### 45.3 三个枚举（**改动必须三处同步**：这里 + `src/core/effect_engine.gd` + 制作器）
+
+| `trigger` | 含义 | | `scope` | 含义 | | `kind` | 含义 |
+|---|---|---|---|---|---|---|---|
+| `passive` | 常驻 | | `self` | 自己 | | `stat_mod` | 攻防加减 |
+| `on_deploy` | 部署时 | | `adjacent_friendly` | 相邻友军（同线 ±1 格） | | `reduce_damage` | 减伤 |
+| `on_enter_front` | 移动进前线 | | `all_friendly` | 全体友军 | | `deny_draw` | 禁止抽牌 |
+| `on_attack` | 攻击时 | | `all_enemy` | 全体敌军 | | `damage` | 造成伤害 |
+| `on_damaged` | 受到伤害时 | | `enemy_unit` | 敌方单个单位 | | `heal` | 治疗 |
+| `on_destroyed` | 被消灭时 | | `enemy_hq` | 敌方总部 | | `draw` | 抽牌 |
+| `on_enemy_order` | 敌方打出指令时 | | `friendly_hq` | 我方总部 | | `add_card` | 加卡入手牌 |
+| `turn_start` / `turn_end` | 我方回合开始 / 结束 | | | | | `no_counter` | 不承受反击 |
+| `active` | 主动技能（花能量点出来） | | | | | `forbid_move` | 不能移动 |
+
+`no_counter` / `forbid_move` 没有 `value`（是布尔型效果），`stat_mod` / `damage` / `heal` / `draw` /
+`reduce_damage` / `deny_draw` 必须有 `value`，`add_card` 必须有 `card_id`，`active` 必须有 `cost` 且 `once_per_turn=true`。
+**这些校验已经写在 `tools/validate_data.gd` 和 `tools/card_lib.gd:validate_effect` 里了**，写错会在数据校验阶段报红，
+不会拖到战斗里静默不生效。
+
+### 45.4 作业：`src/core` 侧接线（三步，按顺序做）
+
+现状核对（2026-12-02 实读）：
+- `src/core/card.gd:57-58` **已经**在 `from_dict` 里读 `abilities`，字段 `Card.abilities: Array[String]` 存在；
+- `src/core/battle.gd:202` `_deploy_unit` 已经把 `"abilities": card.abilities`（第 216 行）传进 `Unit.from_dict`；
+- 但 `src/core/unit.gd:35 from_dict` **没有** `abilities` 分支，`Unit` 类也**没有** `abilities` 字段 —— 传进去被静默丢弃。
+- `data_loader.gd:load_deck` 读牌组时**不读 `hq` 字段**，`battle.setup()` 也没有总部参位。
+
+| 步 | 改哪个文件 | 具体做什么 | 自检期望 |
+|---|---|---|---|
+| **1** | `src/core/unit.gd` | 加两个字段 `var abilities: Array[String] = []` 与 `var fired_effects: Array[String] = []`；`from_dict` 里 `for a in d.get("abilities", []): abilities.append(str(a))`（`fired_effects` 不写进 `from_dict`，它是一生内的运行时记录，读档时才需要，现在不读） | `Unit.from_dict({"abilities":["heavy_armor_1"]}).abilities == ["heavy_armor_1"]` |
+| **2** | `src/core/effect_engine.gd`（**新建**） | 见下方「45.4.1 接口清单」。`class_name EffectEngine extends RefCounted`，只做查表 + 算数 | 手工：读 15 条；`stat_bonus` 对挂了 `engineer_battalion` 的相邻单位返回 +2 |
+| **3** | `src/core/battle.gd` | ①`stat_of()` 里把 `EffectEngine.stat_bonus` 叠加进去（**现有 buff 那段一个字别删**，只在后面 `res += ...`）；②`attack_unit()` 结算伤害前扣 `damage_reduction`；③`move_unit()` 成功进前线后派发 `on_enter_front`；④`_deploy_unit` 后派发 `on_deploy`；⑤`_begin_turn` 派发 `turn_start` | 见 45.6 |
+
+#### 45.4.1 接口清单（签名照抄，实现自己写）
+
+```
+class_name EffectEngine
+extends RefCounted
+
+func load_from_file(path: String = "res://data/tables/effects.json") -> bool
+func get_effect(id: String) -> Dictionary
+func has_effect(id: String) -> bool
+
+# 某个单位身上挂的常驻/触发式特效（trigger != "active"）
+func passives_of(unit: Unit) -> Array
+# 某个单位身上挂的主动技能（trigger == "active"）
+func actives_of(unit: Unit) -> Array
+
+# 属性加成：把 board 显式传进来，引擎自己不存棋盘引用（见下方「为什么带 board」）
+func stat_bonus(board: Board, unit: Unit, stat: String) -> int
+# 减伤（reduce_damage，scope=self，所以只需要 unit）
+func damage_reduction(unit: Unit) -> int
+# 一次性效应（once=true，如冲击）—— 读写 Unit.fired_effects
+func can_fire_once(unit: Unit, effect: Dictionary) -> bool
+func mark_fired_once(unit: Unit, effect: Dictionary) -> void
+```
+
+**为什么 `stat_bonus` 要带 `board`**：`engineer_battalion` 的作用域是「相邻友军」、`greyhound` 是「全体友军」——
+不知道单位在哪个格子、队友在哪几个格子，根本算不出来。两种做法：
+
+| 做法 | 问题 |
+|---|---|
+| 引擎里存一个 `board` 引用（`bind(board)`） | 引擎变成有状态的，`Battle` 重建棋盘后忘了重新 bind 就静默算错；测试还得先造 battle 才能测引擎 |
+| **把 board 当参数传（选这个）** | 引擎保持纯函数：同样的 (board, unit, stat) 永远同一个答案；测试可以直接造一个 `Board` 传进去，不需要 `Battle` |
+
+`damage_reduction` 不需要 board（`reduce_damage` 现在只有 `scope: self`）；将来若出现「相邻友军减伤」，
+照 `stat_bonus` 的样子加 board 参数 —— **不要**改成引擎存引用。
+
+**第 2 步为什么单独一个文件**：`battle.gd` 已经 590 行，特效要按 trigger 分发、还要跨 9 种 kind 取值，
+塞进去会变成第二个"什么都干"的类。`EffectEngine` 只做「查表 + 算数」，**不碰棋盘、不碰 Unit 的可变状态**，
+所以它是纯函数式的，最好测。
+
+**触发器派发的心法**：`battle.gd` 里只写 **5 个 `_fire_xxx(unit)` 一行调用**，具体逻辑全在 EffectEngine。
+不要写成 `if unit.abilities.has("front_pressure") and ...` —— 那就退回硬编码了，加第 16 条特效又得改 battle.gd。
+
+#### 45.4.2 派发时要落地的四个具体约定（不写清楚就会各写一套）
+
+**约定 1：`deny_draw` 记在 Battle 上，记在 Unit 上是错的。**
+
+`front_pressure` 的效果是「敌方**下回合**不抽牌」—— 它跨越回合边界，且目标不是自己。
+所以在 `Battle` 加一个字段：
+
+```
+var draw_blocked: Dictionary = {"player": 0, "enemy": 0}
+```
+
+- `on_enter_front` 派发 `deny_draw` 时：`draw_blocked[_opposite(holder.owner)] += int(value)`；
+- `_draw_into(owner, n)` **开头**加：`if int(draw_blocked.get(owner, 0)) > 0: draw_blocked[owner] -= 1; return`。
+  注意是 `return`（整次抽牌作废），不是少抽 n 张 —— KARDS 里是「跳过抽牌阶段」；
+- `setup()` 里把 `draw_blocked` 重置为 `{"player": 0, "enemy": 0}`（否则重开一局带着上一局的计数）。
+
+**约定 2：`turn_start` 按 kind 分三种落地方式。**
+
+| kind | 落地写法 |
+|---|---|
+| `heal` | `unit.heal(int(value))`（`heal` 内部已钳到 `max_hp`） |
+| `stat_mod` | `unit.attack += int(value)`（**直接改基础值**；`mobilize` 的「受伤后失去」这一条 v1 不实现，文档已注明简化） |
+| `draw` | `_draw_into(unit.owner, int(value))` |
+
+`turn_start` 只对**己方**单位派发：`_begin_turn()` 遍历 `board.units_in(_support_of("player"))` + 前线里 `owner == "player"` 的单位
+（复用 `_begin_turn` 里已有的那个双层循环，别新写一遍遍历）。**总部也在其中**（`hq_fortify` 就挂在总部上）——
+所以那个循环里现成的 `if u.owner != "player" || u.is_hq: continue` 必须**去掉 `|| u.is_hq`**，
+否则总部永远不触发回合开始特效。这一条改完要特别当心：`reset_actions()` 只该给非 HQ 单位调。
+
+**约定 3：`damage_reduction` 只在 `attack_unit` 里生效，不在 `compute_damage` 里。**
+
+`compute_damage` 是纯公式转接（`battle.gd:268`），被 `_ai` 的评分、M4 的预览、`play_card` 的指令卡伤害共用。
+把减伤塞进去会让「指令卡打带甲单位」也减伤 —— KARDS 里 Heavy Armor 只对**战斗伤害**生效。
+所以在 `attack_unit` 里：
+
+```
+var dam: Dictionary = compute_damage(stat_of(attacker,"attack"), attacker.element, target)
+var reduced: int = max(0, int(dam["damage"]) - engine.damage_reduction(target))
+```
+
+然后把 `reduced` 传给 `take_damage`（**别改 `dam` 字典本身**，反击那段还要用同一套算法重算）。
+
+**约定 4：`once` 用 `Unit.fired_effects`，`once_per_turn` 用 Battle 上的回合标记。**
+
+- `once = true`（如 `shock_first`）：触发一次后把特效 id 记进 `unit.fired_effects`，之后 `can_fire_once` 返回 false。
+  这是**单位一生**的标记，所以挂在 Unit 上；
+- `once_per_turn = true`（如 `hq_barrage`）：这是**本回合**的标记，所以挂在 Battle 上：
+
+```
+var active_used: Dictionary = {"player": [], "enemy": []}   # 本回合已发动的 active 特效 id
+```
+
+`_begin_turn()` 和 `_enemy_turn()` 里各自清空自己那一侧的数组（先手/后手两侧独立计数）。
+**不要**挂在 Unit 上 —— 那会变成「一生只能用一次」，与 `once=true` 混淆。
+
+### 45.5 加一种全新 `kind` 的三处同步（现在别做，先知道）
+
+1. `data/tables/effects.json` 里能写（**不用改**，表是自由的）；
+2. `tools/card_lib.gd` 的 `EFFECT_KINDS` + `validate_effect` 的 `match kind` 分支 + `EFFECT_KIND_NAMES`；
+3. `tools/validate_data.gd` 的 `EFFECT_KINDS`（**独立复制的那份**）；
+4. `src/core/effect_engine.gd` 的 `match kind` 分支。
+漏一处：制作器能存、校验器放行、战斗里静默无效 —— 这是本项目最难查的一类 bug。
+
+### 45.6 验收（**测试已就位**：`tests/pending/effect_test.gd`，40 项）
+
+> 这份基线**已经写好了**（2026-12-02），就在 `tests/pending/effect_test.gd`。跑法：
+> ```
+> & $g --headless --path . --script res://tests/pending/effect_test.gd
+> ```
+> 现在是 **40 项全红**（因为 `src/core/effect_engine.gd` 还不存在），这是**预期的干净红**：
+> 它不会挂死、不报 SCRIPT ERROR、`run_tests.bat` 的 PART 1.5 会把它列成 `[PENDING]`。
+> **做完一步就重跑一次，红项数应该在降。** 降到 0 之后：`git mv tests/pending/effect_test.gd tests/`。
+
+八段与实现步骤的对应关系（按这个顺序做，红项会按顺序掉下去）：
+
+| 段 | 内容 | 什么时候能绿 |
+|---|---|---|
+| [1] 数据契约 6 条 | 表能读 15 条、字段合法、`get_effect`/`has_effect`/`passives_of`/`actives_of` | 引擎第 2 步 + unit.gd 第 1 步 |
+| [2] stat_bonus 6 条 | 相邻 +2 / 不相邻 0 / 敌军不吃 / 灰狗前线 +1 / 不在前线 0 / 两条叠加 +3 | 引擎第 2 步 |
+| [3] reduce_damage 5 条 | 装甲 1 / 固守 2 / 无 0 / 两条叠加 3 / **真进 `attack_unit` 结算** | 最后一条要 battle.gd 第 3 步 |
+| [4] on_enter_front 5 条 | 断抽标记 / 真的跳过抽牌 / 部署不触发 / 非洲兵团打 HQ 3 / 撤出再进再触发 | battle.gd 第 3 步 |
+| [5] turn_start 4 条 | 回满 / 钳上限 / 攻+1 / **总部也触发** | battle.gd 第 3 步 |
+| [6] once 4 条 | 冲击首次可触发 / 标记后不可 / 单位之间独立 / active 每回合一次 | 引擎第 2 步 + `Unit.fired_effects` |
+| [7] 总部主动技能 6 条 | 炮击扣 2 伤 4 / 能量不足拒 / 目标 null 拒 / 征召加 footman / 跨回合重置 / 没挂技能拒 | §45.8 第 4 步 |
+| [8] 不破坏既有 4 条 | stat_of 基线 / 既有 buff / compute_damage 不减伤 / 部署后 abilities 落到 Unit | unit.gd 第 1 步 + battle.gd 第 3 步 |
+
+**三个"必须一起改"的地方**（改漏就会看到某段一直红、却找不到原因）：
+
+1. `stat_of` 只加不减：`res += engine.stat_bonus(board, unit, stat)` 加在**现有 buff 循环之后**，
+   `res` 初值那两行（`attack` / `defense`）一个字别动；
+2. `_begin_turn()` 里那个双层循环现在写的是 `if u.owner != "player" || u.is_hq: continue` ——
+   **要去掉 `|| u.is_hq`**，否则 [5] 最后一条永远红（总部吃不到 `turn_start`）；
+   但 `reset_actions()` 仍然只给非 HQ 调（拆成两个判断，别图省事）；
+3. `Unit.fired_effects` 字段名必须**正好**是这个（[6] 段靠它读写），不要起名 `used_effects` / `once_fired`。
+
+其余验收：
+- `tools/validate_data.gd` **必须继续 0 错 0 警**（它已经在查 effects/hqs 的 15+5 条）；
+- 每做完一步，`run_tests.bat` 主套必须仍 **20 文件 / 560 项全绿** —— 特效是**纯增量**，不许弄红任何既有契约。
+
+### 45.7 五个坑（都是本块实测出来的）
+
+1. **`Unit.from_dict` 静默丢字段**：它用 `d.get(k, 默认值)` 逐个取，没写的键就当不存在。所以第 1 步不加 `abilities` 分支，
+   `_deploy_unit` 传了也白传 —— 这是「代码看着对、跑起来没效果」的头号原因。
+2. **`stat_of()` 有两个调用方**（`battle.gd` 内部 + M4 UI 预览）。改它要保证 `stat == "defense"` 时**仍然是 0**
+   （单位没有"防御"属性，只有 `hp`/`shield`），别顺手把总部的 `defense` 混进来。
+3. **`on_enter_front` 只在「从支援线移到前线」时触发**，从手牌直接部署到前线**不算**（KARDS 里豹式就是这么判的）。
+   `move_unit()` 的返回值是 `bool`，只在 `true` 分支派发。
+4. **主动技能不是"自动触发"**：`trigger == "active"` 的条目在 `passives_of()` 里必须被排除，否则每回合白送一次炮击。
+5. **总部已经被 `Board.setup()` 写死了，不能"再放一个"**：`src/core/board.gd:26-36` 现在在 `setup()` 里
+   直接用 `HQ_DEFENSE := 20` 造了一对通用总部（`e_hq` / `p_hq`）放进 `slots[line][HQ_SLOT]`。
+   接 `hqs.json` 的**正确做法是替换这两个 `Unit.from_dict` 的数据源**，不是在 `setups()` 之后又 `place()` 一个 ——
+   那样 0 号格已占，`place()` 返回 false，而 `_hq_of()` 读到的还是旧那个（双 HQ，伤害打错对象）。
+6. **`hq_default` 的 20 防不是随便写的**：`tests/board_test.gd:83` 断言 `Board.HQ_DEFENSE == 20`，
+   `tests/battle_m2_test.gd:321-333` 断言 HQ 血量正好 20→18→16。改成读 `hqs.json` 之后，**默认总部的
+   `defense` 必须仍是 20**，且 `Board.HQ_DEFENSE` 这个常量要继续存在（`board_test` 还在引用它）。
+
+### 45.8 作业：总部开局部署（第二条线，等 45.4 的第 1 步做完再动）
+
+目标：牌组文件里的 `"hq": "hq_xxx"` 真的决定开局那个总部的血量/元素/能力。
+
+| 步 | 改哪个文件 | 具体做什么 |
+|---|---|---|
+| **1** | `src/core/data_loader.gd:69 load_deck` | 现在只返回 `Array[Card]`。**不要改它的签名**（`deck_test` / `battle_m2_test` / `opening_test` 都在用）。新增并列方法 `static func load_deck_hq(path:String) -> Dictionary`，读同一个文件的 `hq` 字段并按 `hqs.json` 取出定义；文件里没有 `hq` 键就返回 `{"id":"hq_default", ...}`（向后兼容）。 |
+| **2** | `src/core/board.gd:26 setup` | 加可选参 `setup(hq_player: Dictionary = {}, hq_enemy: Dictionary = {})`。字典非空时用它替代写死的 `HQ_DEFENSE`，`hp` 取 `defense`、`element` 取 `element`、`abilities` 传进 `Unit.from_dict` 的 `abilities`；空字典 = 现在这套默认行为（20 防）。 |
+| **3** | `src/core/battle.gd:51 setup` | 加可选参 `p_player_hq: Dictionary = {}, p_enemy_hq: Dictionary = {}` 并透传给 `board.setup()`。**必须带默认值**，否则 20 个测试文件全部编译失败。 |
+| **4** | `src/core/battle.gd` | 新增 `use_hq_active(owner: String, effect_id: String, target: Unit = null) -> bool`（**注意第三个参数**：炮击要点目标，征召不需要，所以必须可选）。校验链：`trigger == "active"` → 本回合未用过（`active_used[owner].has(effect_id)` 取反）→ 能量 ≥ `cost` → `kind == "damage"` 时 `target != null`。扣能量、按 `kind` 结算（`damage` / `add_card` 两条）、把 id 记进 `active_used[owner]`。`once_per_turn` 的回合边界见 §45.4.2 约定 4。 |
+| **5** | `src/core/battle.gd` | 加字段 `var draw_blocked: Dictionary = {"player": 0, "enemy": 0}` 与 `var active_used: Dictionary = {"player": [], "enemy": []}`；`setup()` 里同时重置这两个；`_begin_turn()` / `_enemy_turn()` 各自清空自己那一侧的 `active_used`（详见 §45.4.2）。 |
+
+**验收**：`run_tests.bat` 仍 **20 文件 / 560 项全绿**（重点是 `board_test:83`、`battle_m2_test:321-333` 那几条不能红）；
+手工验证：拿 `enemy_deck.json` 把 `hq` 从 `hq_default` 改成 `hq_bunker`（26 防），开局敌方总部血量应是 26。
+
+---
+
