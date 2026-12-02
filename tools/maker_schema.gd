@@ -1,4 +1,4 @@
-﻿class_name MakerSchema
+class_name MakerSchema
 extends RefCounted
 ## 制作工具的「可扩展骨架」——所有「能编辑什么」都写在这里，界面代码不认识任何具体字段。
 ##
@@ -38,6 +38,13 @@ const W_BOOL := "bool"        # 单个勾选（写回成 true/false）
 const W_FIXED := "fixed"      # 只读展示（不造控件，值由 forced 决定）
 const W_AURAS := "auras"      # 元素盾槽列表编辑器（写回成 [{element,amount,duration}]）
 
+## 页签的两种版面：
+##   "form"  普通文档 —— 左栏列条目、右栏按 fields 造表单（上面这套控件类型全用得上）
+##   "deck"  牌组文档 —— 一个文件就是一个牌组（name + hq + 39 张卡），
+##                       右栏由 unit_maker 的牌组编辑器专门绘制，不走 fields
+const LAYOUT_FORM := "form"
+const LAYOUT_DECK := "deck"
+
 ## 下拉/多选的选项来源名。界面用 _resolve_options() 把它们变成 [{value,label}]。
 ## 加新来源 = 在 unit_maker.gd 的 _resolve_options() 里加一个分支。
 const SRC_ELEMENTS := "elements"
@@ -47,6 +54,12 @@ const SRC_CARD_KINDS := "card_kinds"
 const SRC_TARGETS := "targets"
 const SRC_KEYWORDS := "keywords"
 const SRC_ELEMENT_KINDS := "element_kinds"
+const SRC_EFFECTS := "effects"               # 常态特效 / 主动技能（effects.json）
+const SRC_HQS := "hqs"                       # 总部卡（hqs.json）
+const SRC_EFFECT_TRIGGERS := "effect_triggers"
+const SRC_EFFECT_SCOPES := "effect_scopes"
+const SRC_EFFECT_KINDS := "effect_kinds"
+const SRC_CARD_IDS := "card_ids"               # cards.json 里所有卡（含 unit / order）
 
 
 # ================================================================ 文档表
@@ -103,6 +116,7 @@ static func documents() -> Array:
 				{"key": "operation_cost", "label": "行动费 operation_cost", "widget": W_INT, "min": 0, "max": 5, "default": 1},
 				{"key": "unit_class", "label": "兵科 unit_class", "widget": W_CHOICE, "options": SRC_UNIT_CLASSES, "default": "infantry"},
 				{"key": "keywords", "label": "词条 keywords", "widget": W_MULTI, "options": SRC_KEYWORDS, "default": []},
+				{"key": "abilities", "label": "常态特效 / 触发特效 abilities", "widget": W_MULTI, "options": SRC_EFFECTS, "default": [], "hint": "来自 effect 页。跟 keywords 不同：这里的效果可以带数值（重甲1、进前线打3、回合开始回血…）"},
 				{"key": "limit", "label": "上限 limit（每套牌最多几张）", "widget": W_INT, "min": 1, "max": 39, "default": 4, "omit_if_default": true},
 				{"key": "count", "label": "牌组张数 count（≤ limit）", "widget": W_INT, "min": 1, "max": 39, "default": 4},
 			],
@@ -191,6 +205,72 @@ static func documents() -> Array:
 				{"key": "kind", "label": "种类 kind", "widget": W_CHOICE, "options": SRC_ELEMENT_KINDS, "default": "base"},
 				{"key": "duration", "label": "附着持续 duration（回合）", "widget": W_INT, "min": 1, "max": 9, "default": 2},
 			],
+		},
+		{
+			"id": "effect",
+			"label": "特效",
+			"hint": "常态特效 / 触发式特效 / 主动技能。单位卡与总部卡在 abilities 里引用这里的 id",
+			"path": CardLib.EFFECTS_PATH,
+			"array_key": "effects",
+			"key_order": CardLib.EFFECT_KEY_ORDER,
+			"filter": {},
+			"forced": {},
+			"blank_prefix": "new_effect_",
+			"preview": "text",
+			"validate": "effect",
+			"fields": [
+				{"key": "id", "label": "id（小写字母/数字/下划线）", "widget": W_TEXT, "default": ""},
+				{"key": "name", "label": "名字（卡面上显示）", "widget": W_TEXT, "default": "新特效"},
+				{"key": "desc", "label": "说明（一句话讲清规则）", "widget": W_TEXT, "default": ""},
+				{"key": "trigger", "label": "触发时机 trigger", "widget": W_CHOICE, "options": SRC_EFFECT_TRIGGERS, "default": "passive", "hint": "passive = 常驻；on_enter_front = 进前线（豹A）；turn_start = 回合开始"},
+				{"key": "scope", "label": "作用域 scope", "widget": W_CHOICE, "options": SRC_EFFECT_SCOPES, "default": "self"},
+				{"key": "kind", "label": "效果种类 kind", "widget": W_CHOICE, "options": SRC_EFFECT_KINDS, "default": "stat_mod", "hint": "stat_mod 加减攻防 / reduce_damage 减伤 / deny_draw 禁抽 / damage 打伤害…"},
+				{"key": "stat", "label": "stat（仅 stat_mod：attack / defense）", "widget": W_CHOICE, "options": ["attack", "defense"], "optional": true, "default": "attack"},
+				{"key": "value", "label": "数值 value（伤害 / 加减值 / 抽牌数）", "widget": W_INT, "min": -9, "max": 99, "default": 1},
+				{"key": "value_defense", "label": "同时加多少防御 value_defense（可留空）", "widget": W_INT, "min": -9, "max": 99, "optional": true},
+				{"key": "card_id", "label": "card_id（仅 add_card：加哪张卡）", "widget": W_CHOICE, "options": SRC_CARD_IDS, "optional": true},
+				{"key": "cost", "label": "能量 cost（仅 active 主动技能）", "widget": W_INT, "min": 0, "max": 12, "optional": true},
+				{"key": "once", "label": "一生只触发一次 once（如冲击）", "widget": W_BOOL, "default": false},
+				{"key": "once_per_turn", "label": "每回合一次 once_per_turn（主动技能必勾）", "widget": W_BOOL, "default": false},
+				{"key": "implemented", "label": "已实装（false = 只有数据、代码还没认）", "widget": W_BOOL, "default": false},
+			],
+		},
+		{
+			"id": "hq",
+			"label": "总部卡",
+			"hint": "总部卡：一个卡组带 1 张，不进牌库，开局自动部署到己方支援线 0 号格。可以有常态特效与主动技能",
+			"path": CardLib.HQS_PATH,
+			"array_key": "hqs",
+			"key_order": CardLib.HQ_KEY_ORDER,
+			"filter": {},
+			"forced": {"type": "hq"},
+			"blank_prefix": "new_hq_",
+			"preview": "text",
+			"validate": "hq",
+			"fields": [
+				{"key": "id", "label": "id（小写字母/数字/下划线）", "widget": W_TEXT, "default": ""},
+				{"key": "name", "label": "名字", "widget": W_TEXT, "default": "新总部"},
+				{"key": "type", "label": "类型", "widget": W_FIXED, "default": "hq"},
+				{"key": "element", "label": "元素 element（决定卡面配色）", "widget": W_CHOICE, "options": SRC_CARD_ELEMENTS, "default": "none"},
+				{"key": "defense", "label": "总部防御 defense（打空即输）", "widget": W_INT, "min": 1, "max": 99, "default": 20},
+				{"key": "abilities", "label": "常态特效 / 主动技能 abilities", "widget": W_MULTI, "options": SRC_EFFECTS, "default": []},
+				{"key": "desc", "label": "说明 desc", "widget": W_TEXT, "default": ""},
+			],
+		},
+		{
+			"id": "deck",
+			"label": "牌组",
+			"hint": "牌组：1 张总部卡 + 39 张普通卡。一个文件就是一套牌组，可以有很多套",
+			"path": "",
+			"array_key": "",
+			"key_order": [],
+			"filter": {},
+			"forced": {},
+			"blank_prefix": "",
+			"preview": "text",
+			"validate": "deck",
+			"layout": "deck",
+			"fields": [],
 		},
 	]
 

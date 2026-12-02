@@ -24,6 +24,20 @@ const CARDS_PATH := "res://data/tables/cards.json"
 const KEYWORDS_PATH := "res://data/tables/keywords.json"
 const ENEMIES_PATH := "res://data/tables/enemies.json"
 const ELEMENTS_PATH := "res://data/tables/elements.json"
+const HQS_PATH := "res://data/tables/hqs.json"
+const EFFECTS_PATH := "res://data/tables/effects.json"
+
+## 牌组文件（「谁在用」扫描要用）。加一个新牌组 = 这里加一行。
+const DECK_PATHS: Array[String] = [
+	"res://data/decks/player_deck.json",
+	"res://data/decks/enemy_deck.json",
+]
+
+## 牌组目录（新建/复制牌组时动态扫这里的 *.json）
+const DECKS_DIR := "res://data/decks/"
+
+## 一个卡组的构成：1 张总部卡 + 39 张普通卡（总部不进牌库、不占 count）。
+const DECK_SIZE := 39
 
 ## 卡牌可选元素：**只有 6 个基础元素**。
 ## v3 起复合元素 id（electro_charged / frozen）已经整个删掉了 ——
@@ -70,6 +84,71 @@ const ENEMY_KEY_ORDER: Array[String] = ["id", "name", "hp", "attack", "immunitie
 
 ## 元素（elements.json 的一项）的键顺序
 const ELEMENT_KEY_ORDER: Array[String] = ["id", "name", "kind", "duration"]
+
+## 总部卡（hqs.json 的一项）的键顺序
+## 总部不是普通卡：没有 cost/count/limit，开局自动部署、不进牌库。
+const HQ_KEY_ORDER: Array[String] = ["id", "name", "type", "element", "defense", "abilities", "desc"]
+
+## 常态特效（effects.json 的一项）的键顺序
+## 三个维度：trigger（什么时候）× scope（对谁）× kind（干什么），
+## 再加若干扁平参数。见 data/tables/effects.json 的 _field_help。
+const EFFECT_KEY_ORDER: Array[String] = [
+	"id", "name", "desc", "trigger", "scope", "kind",
+	"stat", "value", "value_defense", "card_id", "cost",
+	"once", "once_per_turn", "condition", "implemented", "src",
+]
+
+## 特效的合法触发时机 / 作用域 / 效果种类。
+## 这三张表是**数据契约**：effects.json 里写了这里没有的值，validate_data 会报错，
+## src/core 的 EffectEngine 也只认这些。加新的一种 = 三处一起加
+## （这里 + src/core/effect_engine.gd 的 match 分支 + 文档）。
+const EFFECT_TRIGGERS: Array[String] = [
+	"passive", "on_deploy", "on_enter_front", "on_attack", "on_damaged",
+	"on_destroyed", "on_enemy_order", "turn_start", "turn_end", "active",
+]
+const EFFECT_SCOPES: Array[String] = [
+	"self", "adjacent_friendly", "all_friendly", "all_enemy",
+	"enemy_unit", "enemy_hq", "friendly_hq",
+]
+const EFFECT_KINDS: Array[String] = [
+	"stat_mod", "reduce_damage", "deny_draw", "damage", "heal",
+	"draw", "add_card", "no_counter", "forbid_move",
+]
+
+const EFFECT_TRIGGER_NAMES := {
+	"passive": "常驻",
+	"on_deploy": "部署时",
+	"on_enter_front": "进入前线时",
+	"on_attack": "攻击时",
+	"on_damaged": "受伤时",
+	"on_destroyed": "被消灭时",
+	"on_enemy_order": "敌方打指令时",
+	"turn_start": "回合开始",
+	"turn_end": "回合结束",
+	"active": "主动技能",
+}
+
+const EFFECT_SCOPE_NAMES := {
+	"self": "自己",
+	"adjacent_friendly": "相邻友军",
+	"all_friendly": "全体友军",
+	"all_enemy": "全体敌军",
+	"enemy_unit": "敌方单个单位",
+	"enemy_hq": "敌方总部",
+	"friendly_hq": "我方总部",
+}
+
+const EFFECT_KIND_NAMES := {
+	"stat_mod": "攻防加减",
+	"reduce_damage": "减伤",
+	"deny_draw": "禁止抽牌",
+	"damage": "造成伤害",
+	"heal": "治疗",
+	"draw": "抽牌",
+	"add_card": "加卡入手牌",
+	"no_counter": "不承受反击",
+	"forbid_move": "不能移动",
+}
 
 ## 元素种类（elements.json 的 kind 字段）—— 现在只有基础元素
 const ELEMENT_KINDS: Array[String] = ["base"]
@@ -309,6 +388,19 @@ static func validate_unit(card: Dictionary, taken_ids: Array = []) -> Array[Stri
 			if not allowed.has(str(kw)):
 				errs.append("未知关键词：" + str(kw) + "（允许：" + "、".join(allowed) + "）")
 
+	# abilities：单位卡的「常态特效 / 触发式特效」id 列表，见 data/tables/effects.json。
+	# 与 keywords 分开：keywords 是全局共享的战斗词条（闪击/护卫），
+	# abilities 是这张卡自带的、可以带数值的特效（重甲1、进前线打3、回合开始回血…）。
+	if card.has("abilities"):
+		var abs: Variant = card.get("abilities")
+		if typeof(abs) != TYPE_ARRAY:
+			errs.append("abilities 必须是数组")
+		else:
+			var allowed_eff := known_effect_ids()
+			for ab in abs:
+				if not allowed_eff.has(str(ab)):
+					errs.append("未知特效：" + str(ab) + "（允许：" + "、".join(allowed_eff) + "）")
+
 	return errs
 
 
@@ -506,6 +598,154 @@ static func blank_element(id: String = "new_element") -> Dictionary:
 	return entry
 
 
+## 校验一张总部卡（hqs.json 的一项）。
+## 总部不是普通卡：没有 cost / count / limit / attack / unit_class，
+## 但有 defense（打空即输）和 abilities（可以带常驻特效与主动技能）。
+static func validate_hq(entry: Dictionary, taken_ids: Array = []) -> Array[String]:
+	var errs: Array[String] = []
+
+	var id := str(entry.get("id", "")).strip_edges()
+	if id == "":
+		errs.append("id 不能为空")
+	elif not id.is_valid_identifier():
+		errs.append("id 只能用字母/数字/下划线，且不能以数字开头：" + id)
+	elif id != id.to_lower():
+		errs.append("id 必须全小写：" + id)
+	elif taken_ids.has(id):
+		errs.append("id 已存在：" + id + "（改个 id，或先删除旧总部）")
+
+	if str(entry.get("name", "")).strip_edges() == "":
+		errs.append("名字不能为空")
+
+	if str(entry.get("type", "")) != "hq":
+		errs.append("type 必须是 hq")
+
+	var element := str(entry.get("element", "none"))
+	var allowed_elements := known_element_ids()
+	allowed_elements.insert(0, "none")
+	if not allowed_elements.has(element):
+		errs.append("未知元素：" + element + "（允许：" + "、".join(allowed_elements) + "）")
+
+	if not entry.has("defense"):
+		errs.append("缺 defense")
+	elif typeof(entry.get("defense")) != TYPE_INT and typeof(entry.get("defense")) != TYPE_FLOAT:
+		errs.append("defense 必须是整数")
+	elif int(entry.get("defense")) < 1:
+		errs.append("defense 必须 >= 1（打空即输，0 防总部一开局就输）")
+
+	if entry.has("abilities"):
+		var abs: Variant = entry.get("abilities")
+		if typeof(abs) != TYPE_ARRAY:
+			errs.append("abilities 必须是数组")
+		else:
+			var allowed_eff := known_effect_ids()
+			for ab in abs:
+				if not allowed_eff.has(str(ab)):
+					errs.append("未知特效：" + str(ab) + "（允许：" + "、".join(allowed_eff) + "）")
+
+	return errs
+
+
+## 造一个「空白总部卡」
+static func blank_hq(id: String = "new_hq") -> Dictionary:
+	var entry := {}
+	entry["id"] = id
+	entry["name"] = "新总部"
+	entry["type"] = "hq"
+	entry["element"] = "none"
+	entry["defense"] = 20
+	entry["abilities"] = []
+	entry["desc"] = ""
+	return entry
+
+
+## 校验一条常态特效（effects.json 的一项）。
+## 这里查得比较细，因为 effects.json 是「数据契约」：写错了不会报错、
+## 只会在战斗里静默不生效，那种 bug 最难查。
+static func validate_effect(entry: Dictionary, taken_ids: Array = []) -> Array[String]:
+	var errs: Array[String] = []
+
+	var id := str(entry.get("id", "")).strip_edges()
+	if id == "":
+		errs.append("id 不能为空")
+	elif not id.is_valid_identifier():
+		errs.append("id 只能用字母/数字/下划线，且不能以数字开头：" + id)
+	elif id != id.to_lower():
+		errs.append("id 必须全小写：" + id)
+	elif taken_ids.has(id):
+		errs.append("id 已存在：" + id)
+
+	if str(entry.get("name", "")).strip_edges() == "":
+		errs.append("名字不能为空")
+
+	var trigger := str(entry.get("trigger", ""))
+	if not EFFECT_TRIGGERS.has(trigger):
+		errs.append("未知触发时机 trigger：" + trigger + "（允许：" + "、".join(EFFECT_TRIGGERS) + "）")
+
+	var scope := str(entry.get("scope", ""))
+	if not EFFECT_SCOPES.has(scope):
+		errs.append("未知作用域 scope：" + scope + "（允许：" + "、".join(EFFECT_SCOPES) + "）")
+
+	var kind := str(entry.get("kind", ""))
+	if not EFFECT_KINDS.has(kind):
+		errs.append("未知效果种类 kind：" + kind + "（允许：" + "、".join(EFFECT_KINDS) + "）")
+
+	# 按 kind 查必填参数。这是本函数最有价值的部分：
+	# 漏写一个参数不会崩，但特效会静默失效。
+	match kind:
+		"stat_mod":
+			if str(entry.get("stat", "")) != "attack" and str(entry.get("stat", "")) != "defense":
+				errs.append("stat_mod 必须写 stat = attack 或 defense")
+			if not _is_number(entry.get("value")):
+				errs.append("stat_mod 必须写数字 value（攻防加减值，可以为负）")
+		"reduce_damage", "deny_draw", "damage", "heal", "draw":
+			if not _is_number(entry.get("value")):
+				errs.append(kind + " 必须写数字 value")
+			elif kind == "reduce_damage" and float(entry.get("value")) < 0.0:
+				errs.append("reduce_damage 的 value 不能为负")
+		"add_card":
+			var cid := str(entry.get("card_id", ""))
+			if cid == "":
+				errs.append("add_card 必须写 card_id")
+			elif find_entry(read(CARDS_PATH)["cards"], cid).is_empty():
+				errs.append("add_card 的 card_id 在 cards.json 里不存在：" + cid)
+		"no_counter", "forbid_move":
+			pass
+
+	# active 技能必须写 cost，并且应当 once_per_turn
+	if trigger == "active":
+		if not _is_number(entry.get("cost")):
+			errs.append("active 技能必须写数字 cost（发动要花多少能量）")
+		elif float(entry.get("cost")) < 0.0:
+			errs.append("active 技能的 cost 不能为负")
+		if not bool(entry.get("once_per_turn", false)):
+			errs.append("active 技能应当写 once_per_turn = true（否则一回合可以无限点）")
+
+	if entry.has("implemented") and typeof(entry.get("implemented")) != TYPE_BOOL:
+		errs.append("implemented 必须是 true / false")
+
+	return errs
+
+
+static func _is_number(v) -> bool:
+	return typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT
+
+
+## 造一条「空白特效」
+static func blank_effect(id: String = "new_effect") -> Dictionary:
+	var entry := {}
+	entry["id"] = id
+	entry["name"] = "新特效"
+	entry["desc"] = ""
+	entry["trigger"] = "passive"
+	entry["scope"] = "self"
+	entry["kind"] = "stat_mod"
+	entry["stat"] = "attack"
+	entry["value"] = 1
+	entry["implemented"] = false
+	return entry
+
+
 # ================================================================ 目录（表驱动）
 
 ## 读 enemies.json 的 enemies 数组
@@ -518,6 +758,70 @@ static func enemy_catalog() -> Array:
 static func element_catalog() -> Array:
 	var r := read_table(ELEMENTS_PATH, "elements")
 	return r["entries"] if bool(r["ok"]) else []
+
+
+## 读 hqs.json 的 hqs 数组
+static func hq_catalog() -> Array:
+	var r := read_table(HQS_PATH, "hqs")
+	return r["entries"] if bool(r["ok"]) else []
+
+
+## 读 effects.json 的 effects 数组
+static func effect_catalog() -> Array:
+	var r := read_table(EFFECTS_PATH, "effects")
+	return r["entries"] if bool(r["ok"]) else []
+
+
+## 当前合法的特效 id 清单（表驱动）。effects.json 不存在时返回空数组。
+static func known_effect_ids() -> Array[String]:
+	var out: Array[String] = []
+	for e in effect_catalog():
+		if typeof(e) == TYPE_DICTIONARY:
+			var id := str(e.get("id", ""))
+			if id != "":
+				out.append(id)
+	return out
+
+
+## 特效 id → 完整定义（战斗内核用它查参数）；找不到返回空字典。
+static func effect_by_id(id: String) -> Dictionary:
+	for e in effect_catalog():
+		if typeof(e) == TYPE_DICTIONARY and str(e.get("id", "")) == id:
+			return e
+	return {}
+
+
+## 特效 id → 显示名（表里没有就返回 id 本身）
+static func effect_name(id: String) -> String:
+	var e := effect_by_id(id)
+	var nm := str(e.get("name", ""))
+	return nm if nm != "" else id
+
+
+## 一张卡/总部卡上挂的 abilities 里，所有「常驻 + 触发式」特效（不含 active）
+static func passive_effects_of(entry: Dictionary) -> Array:
+	var out: Array = []
+	var abs: Variant = entry.get("abilities", [])
+	if typeof(abs) != TYPE_ARRAY:
+		return out
+	for ab in abs:
+		var e := effect_by_id(str(ab))
+		if not e.is_empty() and str(e.get("trigger", "")) != "active":
+			out.append(e)
+	return out
+
+
+## 一张卡/总部卡上挂的主动技能（trigger == "active"）
+static func active_effects_of(entry: Dictionary) -> Array:
+	var out: Array = []
+	var abs: Variant = entry.get("abilities", [])
+	if typeof(abs) != TYPE_ARRAY:
+		return out
+	for ab in abs:
+		var e := effect_by_id(str(ab))
+		if not e.is_empty() and str(e.get("trigger", "")) == "active":
+			out.append(e)
+	return out
 
 
 ## 当前合法的元素 id 清单（表驱动；表不存在时回落内置 ELEMENTS 常量）。
@@ -572,12 +876,33 @@ static func referrers_to(doc_id: String, entry_id: String) -> Array[String]:
 
 	elif doc_id == "unit" or doc_id == "order":
 		# 卡有没有被牌组引用（牌组文件的数组键是 "cards"）
-		for dp in ["res://data/decks/player_deck.json", "res://data/decks/enemy_deck.json"]:
+		for dp in list_deck_paths():
 			var r := read_table(dp, "cards")
 			for line in r["entries"]:
 				if typeof(line) == TYPE_DICTIONARY and str(line.get("id", "")) == entry_id:
 					out.append("牌组 " + dp.get_file())
 		out.append_array(_enemy_referrers(entry_id))
+
+	elif doc_id == "hq":
+		# 总部卡有没有被牌组选定（牌组文件的 "hq" 字段）
+		for dp in list_deck_paths():
+			var r := read_table(dp, "cards")
+			if bool(r["ok"]) and str((r["data"] as Dictionary).get("hq", "")) == entry_id:
+				out.append("牌组 " + dp.get_file() + " 的 hq")
+
+	elif doc_id == "effect":
+		for c in read(CARDS_PATH)["cards"]:
+			if typeof(c) != TYPE_DICTIONARY:
+				continue
+			var abs1: Variant = c.get("abilities", [])
+			if typeof(abs1) == TYPE_ARRAY and abs1.has(entry_id):
+				out.append("卡牌 %s（%s）的 abilities" % [str(c.get("name", "")), str(c.get("id", ""))])
+		for h in hq_catalog():
+			if typeof(h) != TYPE_DICTIONARY:
+				continue
+			var abs2: Variant = h.get("abilities", [])
+			if typeof(abs2) == TYPE_ARRAY and abs2.has(entry_id):
+				out.append("总部 %s（%s）的 abilities" % [str(h.get("name", "")), str(h.get("id", ""))])
 
 	elif doc_id == "enemy":
 		out.append_array(_enemy_referrers(entry_id))
@@ -696,6 +1021,161 @@ static func deck_total(cards: Array) -> int:
 		if typeof(c) == TYPE_DICTIONARY:
 			total += int(c.get("count", 1))
 	return total
+
+
+# ================================================================ 牌组（1 HQ + 39 张）
+
+## 读一个牌组文件。返回 { ok, error, name, hq, lines, total }
+## lines 是 [{id, count}] 原样；total 是按 count 展开后的张数。
+## 牌组文件结构：{ "name": ..., "hq": "<hqs.json 里的 id>", "cards": [{id, count}, ...] }
+static func read_deck(path: String) -> Dictionary:
+	var out := {"ok": false, "error": "", "name": "", "hq": "", "lines": [], "total": 0, "data": {}}
+	var r := read_table(path, "cards")
+	if not bool(r["ok"]):
+		out["error"] = str(r["error"])
+		return out
+	var data: Dictionary = r["data"]
+	out["data"] = data
+	out["name"] = str(data.get("name", ""))
+	out["hq"] = str(data.get("hq", ""))
+	out["lines"] = r["entries"]
+	out["total"] = deck_total(r["entries"])
+	out["ok"] = true
+	return out
+
+
+## 校验一个牌组（**不写盘，纯校验**）。taken 为空时自动读当前表。
+## 检查：HQ 存在且在 hqs.json 里、每张卡 id 存在、count 在 1..该卡 limit、
+##       总张数正好 39、同一张卡只出现一次（合并后算）。
+static func validate_deck(deck_name: String, hq: String, lines: Array) -> Array[String]:
+	var errs: Array[String] = []
+
+	if deck_name.strip_edges() == "":
+		errs.append("牌组名不能为空")
+
+	# 总部：必须是 hqs.json 里的一张
+	if hq.strip_edges() == "":
+		errs.append("必须选一张总部卡（hq 字段）")
+	elif find_entry(hq_catalog(), hq).is_empty():
+		errs.append("总部卡不存在：" + hq + "（先在总部页建一张）")
+
+	var rc := read(CARDS_PATH)
+	var cards: Array = rc["cards"]
+	var total := 0
+	var seen := {}
+	for i in range(lines.size()):
+		var line = lines[i]
+		if typeof(line) != TYPE_DICTIONARY:
+			errs.append("cards[%d] 必须是 {id, count} 对象" % i)
+			continue
+		var id := str(line.get("id", "")).strip_edges()
+		var cnt := int(line.get("count", 0))
+		if id == "":
+			errs.append("cards[%d] 缺 id" % i)
+			continue
+		var card := find_entry(cards, id)
+		if card.is_empty():
+			errs.append("卡牌不存在：" + id)
+			continue
+		if cnt < 1:
+			errs.append("%s 的张数必须 >= 1（实际 %d）" % [id, cnt])
+			continue
+		if seen.has(id):
+			errs.append("同一张卡写了两次：" + id + "（合并成一行）")
+			continue
+		seen[id] = true
+		var limit := int(card.get("limit", DEFAULT_LIMIT))
+		if cnt > limit:
+			errs.append("%s 超出这张卡的上限（%d 张，limit %d）" % [id, cnt, limit])
+		if str(card.get("type", "")) == "hq":
+			errs.append(id + " 是总部卡，不能放进 cards（用 hq 字段）")
+		total += cnt
+
+	if total != DECK_SIZE:
+		errs.append("总张数必须是 %d（实际 %d）" % [DECK_SIZE, total])
+
+	return errs
+
+
+## 造一个「空牌组」（只有总部、没有卡）
+static func blank_deck(hq_id: String = "hq_default") -> Dictionary:
+	return {
+		"name": "新牌组",
+		"hq": hq_id,
+		"cards": [],
+	}
+
+
+## 保存一个牌组文件。整份重写（牌组文件很小，且没有「保留原字节」的必要）。
+## 返回 "" = 成功，否则是错误信息。
+static func save_deck(path: String, deck: Dictionary) -> String:
+	var errs := validate_deck(str(deck.get("name", "")), str(deck.get("hq", "")),
+		deck.get("cards", []) as Array)
+	if not errs.is_empty():
+		return "；".join(errs)
+
+	var lines: Array[String] = []
+	lines.append("{")
+	lines.append("  \"_note\": \"1 张总部卡 + 39 张普通卡。hq = 总部卡 id（见 data/tables/hqs.json），不进牌库、不抽上手，开局自动部署到己方支援线 0 号格。每张卡的上限看 cards.json 里那张卡的 limit（缺省 4）。\",")
+	lines.append("  \"name\": " + JSON.stringify(str(deck.get("name", ""))) + ",")
+	lines.append("  \"hq\": " + JSON.stringify(str(deck.get("hq", ""))) + ",")
+	lines.append("  \"cards\": [")
+	var arr: Array = deck.get("cards", [])
+	for i in range(arr.size()):
+		var line = arr[i]
+		var comma := "" if i == arr.size() - 1 else ","
+		lines.append("    { \"id\": %s, \"count\": %d }%s" % [
+			JSON.stringify(str(line.get("id", ""))), int(line.get("count", 0)), comma,
+		])
+	lines.append("  ]")
+	lines.append("}")
+	var werr := write_text(path, "\n".join(lines) + "\n")
+	if werr != "":
+		return werr
+
+	# 写完自检：重新读一遍，条数与总张数必须对得上
+	var back := read_deck(path)
+	if not bool(back["ok"]):
+		return "写入后解析失败！用 git checkout -- " + path + " 回滚：" + str(back["error"])
+	if back["total"] != DECK_SIZE:
+		return "写入后总张数对不上（期望 %d，实际 %d）" % [DECK_SIZE, int(back["total"])]
+	if str(back["hq"]) != str(deck.get("hq", "")):
+		return "写入后 hq 对不上！用 git checkout -- " + path + " 回滚"
+	return ""
+
+
+## 列出 data/decks/ 下所有牌组文件（**动态扫目录**，所以「新建牌组」立刻可见）。
+## 返回排好序的 res:// 路径；目录不存在时回落到内置的 DECK_PATHS。
+static func list_deck_paths() -> Array[String]:
+	var out: Array[String] = []
+	var dir := DirAccess.open(DECKS_DIR)
+	if dir != null:
+		var names: Array[String] = []
+		dir.list_dir_begin()
+		var f := dir.get_next()
+		while f != "":
+			if not dir.current_is_dir() and f.ends_with(".json"):
+				names.append(f)
+			f = dir.get_next()
+		dir.list_dir_end()
+		names.sort()
+		for nm in names:
+			out.append(DECKS_DIR + nm)
+	if out.is_empty():
+		for p in DECK_PATHS:
+			out.append(p)
+	return out
+
+
+## 删掉一个牌组文件。返回 "" = 成功。
+static func delete_deck(path: String) -> String:
+	if not FileAccess.file_exists(path):
+		return "牌组文件不存在：" + path
+	var abs := ProjectSettings.globalize_path(path)
+	var err := DirAccess.remove_absolute(abs)
+	if err != OK:
+		return "删不掉 %s（err=%d）" % [path, err]
+	return ""
 
 
 # ================================================================ 写回（行级手术）

@@ -56,6 +56,15 @@ var _dirty := false
 var _saving := false                  # 防止保存过程中的信号回调把状态弄乱
 var _widgets: Dictionary = {}         # 字段 key → 控件（含 multi 的容器）
 
+## 牌组页签专用（layout == "deck"）。牌组不是「表里的一项」，而是一个独立文件，
+## 所以它不走 _widgets 那套字段表，而是自己一套控件 + 自己一条读写路径。
+var _deck_paths: Array[String] = []   # data/decks/*.json
+var _deck_path := ""                  # 当前编辑的牌组文件
+var _deck_name: LineEdit
+var _deck_hq: OptionButton
+var _deck_rows: VBoxContainer
+var _deck_total: Label
+
 # ---- 左栏
 var _doc_pick: OptionButton
 var _list: ItemList
@@ -313,6 +322,10 @@ func _rebuild_form() -> void:
 	if _doc.is_empty():
 		return
 
+	if str(_doc.get("layout", MakerSchema.LAYOUT_FORM)) == MakerSchema.LAYOUT_DECK:
+		_build_deck_form()
+		return
+
 	_form_box.add_child(UiTheme.label("字段", UiTheme.FONT_MD, UiTheme.TEXT_DIM))
 	var hint := UiTheme.label(str(_doc.get("hint", "")), UiTheme.FONT_SM, UiTheme.TEXT_DIM)
 	hint.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
@@ -343,6 +356,202 @@ func _rebuild_form() -> void:
 	spring.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_form_box.add_child(spring)
 	_form_box.add_child(UiTheme.label("改动后按 Ctrl+S 保存", UiTheme.FONT_SM, UiTheme.TEXT_DIM))
+
+
+# ================================================================ 牌组页签（layout == "deck"）
+## 牌组跟别的页签不同：**一个文件 = 一套牌组**，不是「表里的一项」。
+## 所以它不走 fields 字段表，右栏由下面这几个函数专门画。
+## 但它依然是数据驱动的：总部下拉来自 hqs.json，卡池来自 cards.json，
+## 上限与合法性全靠 CardLib.validate_deck —— 加新卡、加新总部，这里零改动。
+
+func _build_deck_form() -> void:
+	_deck_paths = CardLib.list_deck_paths()
+	if _deck_paths.is_empty():
+		_form_box.add_child(UiTheme.label("data/decks/ 下一个牌组文件都没有", UiTheme.FONT_SM, UiTheme.ERR))
+		return
+	if _deck_path == "" or not _deck_paths.has(_deck_path):
+		_deck_path = _deck_paths[0]
+
+	var deck := CardLib.read_deck(_deck_path)
+
+	_form_box.add_child(UiTheme.label("牌组", UiTheme.FONT_MD, UiTheme.TEXT_DIM))
+	var hint := UiTheme.label(str(_doc.get("hint", "")), UiTheme.FONT_SM, UiTheme.TEXT_DIM)
+	hint.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	_form_box.add_child(hint)
+
+	# 当前编辑哪个文件
+	var path_pick := OptionButton.new()
+	for p in _deck_paths:
+		path_pick.add_item(p.get_file())
+		if p == _deck_path:
+			path_pick.select(path_pick.item_count - 1)
+	path_pick.item_selected.connect(func(i: int):
+		if _dirty:
+			_set_status("切换牌组，未保存的改动已放弃", UiTheme.WARN)
+		_dirty = false
+		_deck_path = _deck_paths[i]
+		_rebuild_form()
+		_refresh_list()
+		_refresh_validation())
+	_form_box.add_child(UiTheme.label("牌组文件", UiTheme.FONT_SM, UiTheme.TEXT_DIM))
+	_form_box.add_child(path_pick)
+
+	# 名字
+	_form_box.add_child(UiTheme.label("牌组名（随便写，只给人看）", UiTheme.FONT_SM, UiTheme.TEXT_DIM))
+	_deck_name = LineEdit.new()
+	_deck_name.text = str(deck.get("name", ""))
+	_deck_name.text_changed.connect(func(_t: String): _on_field_changed())
+	_form_box.add_child(_deck_name)
+
+	# 总部
+	_form_box.add_child(UiTheme.label("总部卡（开局自动部署到己方支援线 0 号格，不进牌库）", UiTheme.FONT_SM, UiTheme.TEXT_DIM))
+	_deck_hq = OptionButton.new()
+	var hq_ids: Array = []
+	for h in CardLib.hq_catalog():
+		if typeof(h) != TYPE_DICTIONARY:
+			continue
+		hq_ids.append(str(h.get("id", "")))
+		_deck_hq.add_item("%s  (%s)" % [str(h.get("name", "")), str(h.get("id", ""))])
+	_deck_hq.set_meta("values", hq_ids)
+	var cur_hq := str(deck.get("hq", ""))
+	var hi := hq_ids.find(cur_hq)
+	_deck_hq.select(hi if hi >= 0 else 0)
+	_deck_hq.item_selected.connect(func(_i: int): _on_field_changed())
+	_form_box.add_child(_deck_hq)
+
+	# 卡表
+	_form_box.add_child(HSeparator.new())
+	_deck_total = UiTheme.label("", UiTheme.FONT_SM, UiTheme.TEXT_DIM)
+	_form_box.add_child(_deck_total)
+	_deck_rows = VBoxContainer.new()
+	_deck_rows.add_theme_constant_override("separation", 4)
+	_form_box.add_child(_deck_rows)
+	for line in deck.get("lines", []):
+		if typeof(line) == TYPE_DICTIONARY:
+			_deck_add_row(str(line.get("id", "")), int(line.get("count", 1)))
+
+	var add := Button.new()
+	add.text = "＋ 加一种卡"
+	add.pressed.connect(func():
+		_deck_add_row("", 1)
+		_on_field_changed())
+	_form_box.add_child(add)
+
+	var spring := Control.new()
+	spring.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_form_box.add_child(spring)
+	_form_box.add_child(UiTheme.label("改动后按 Ctrl+S 保存", UiTheme.FONT_SM, UiTheme.TEXT_DIM))
+	_deck_refresh_total()
+
+
+## 牌组里的一行：卡下拉 + 张数 + 删除
+func _deck_add_row(card_id: String, count: int) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+
+	var pick := OptionButton.new()
+	var ids: Array = []
+	for c in _all_cards():
+		if str(c.get("type", "")) != "unit" and str(c.get("type", "")) != "order":
+			continue
+		ids.append(str(c.get("id", "")))
+		var lim := int(c.get("limit", CardLib.DEFAULT_LIMIT))
+		pick.add_item("%s ×%d上限" % [str(c.get("name", "")), lim])
+	pick.set_meta("values", ids)
+	var idx := ids.find(card_id)
+	pick.select(idx if idx >= 0 else 0)
+	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pick.item_selected.connect(func(_i: int): _on_field_changed())
+	row.add_child(pick)
+
+	var cnt := SpinBox.new()
+	cnt.min_value = 1
+	cnt.max_value = 39
+	cnt.step = 1
+	cnt.value = max(1, count)
+	cnt.custom_minimum_size = Vector2(70, 0)
+	cnt.value_changed.connect(func(_v: float): _on_field_changed())
+	row.add_child(cnt)
+
+	var del := Button.new()
+	del.text = "✕"
+	del.tooltip_text = "从牌组里去掉这种卡"
+	del.pressed.connect(func():
+		_deck_rows.remove_child(row)
+		row.queue_free()
+		_on_field_changed())
+	row.add_child(del)
+
+	_deck_rows.add_child(row)
+
+
+## 读牌组表单 → {name, hq, cards}
+func _deck_read() -> Dictionary:
+	var lines: Array = []
+	if _deck_rows != null:
+		for row in _deck_rows.get_children():
+			if not (row is HBoxContainer):
+				continue
+			var kids := row.get_children()
+			if kids.size() < 3:
+				continue
+			var pick: OptionButton = kids[0]
+			var ids: Array = pick.get_meta("values", [])
+			var i := int(pick.selected)
+			var id := str(ids[i]) if i >= 0 and i < ids.size() else ""
+			if id == "":
+				continue
+			lines.append({"id": id, "count": int((kids[1] as SpinBox).value)})
+	var hq_ids: Array = _deck_hq.get_meta("values", []) if _deck_hq != null else []
+	var hi := int(_deck_hq.selected) if _deck_hq != null else -1
+	return {
+		"name": _deck_name.text.strip_edges() if _deck_name != null else "",
+		"hq": str(hq_ids[hi]) if hi >= 0 and hi < hq_ids.size() else "",
+		"cards": lines,
+	}
+
+
+func _deck_refresh_total() -> void:
+	if _deck_total == null or not is_instance_valid(_deck_total):
+		return
+	var d := _deck_read()
+	var total := CardLib.deck_total(d.get("cards", []) as Array)
+	if total == CardLib.DECK_SIZE:
+		_deck_total.text = "共 %d 张（正好 %d）+ 1 张总部 ✓" % [total, CardLib.DECK_SIZE]
+		_deck_total.add_theme_color_override("font_color", UiTheme.OK)
+	else:
+		_deck_total.text = "共 %d 张，需要 %d 张 + 1 张总部（还差 %d）" % [
+			total, CardLib.DECK_SIZE, CardLib.DECK_SIZE - total]
+		_deck_total.add_theme_color_override("font_color", UiTheme.WARN)
+
+
+## 当前页签所有卡（cards.json 的 cards 数组）
+func _all_cards() -> Array:
+	var p := CardLib.CARDS_PATH
+	if _tables.has(p):
+		return _tables[p]
+	var r := CardLib.read(p)
+	return r["cards"] if bool(r["ok"]) else []
+
+
+## 牌组保存（Ctrl+S 走这里）
+func _save_deck() -> void:
+	var d := _deck_read()
+	var errs := CardLib.validate_deck(str(d["name"]), str(d["hq"]), d["cards"] as Array)
+	if not errs.is_empty():
+		_errors.text = "[color=#ff6b66]%s[/color]" % "\n".join(errs)
+		_save_btn.disabled = true
+		_set_status("牌组校验没通过", UiTheme.ERR)
+		return
+	var err := CardLib.save_deck(_deck_path, d)
+	if err != "":
+		_set_status("保存失败：" + err, UiTheme.ERR)
+		_errors.text = "[color=#ff6b66]%s[/color]" % err
+		return
+	_dirty = false
+	_set_status("已保存 " + _deck_path.get_file(), UiTheme.OK)
+	_rebuild_form()
+	_refresh_validation()
 
 
 ## 按字段描述造一个控件。**加新控件类型只需在这里加一个 match 分支。**
@@ -385,9 +594,17 @@ func _make_widget(f: Dictionary) -> Control:
 		MakerSchema.W_CHOICE:
 			var ob := OptionButton.new()
 			var opts := _resolve_options(f.get("options", []))
-			for i in range(opts["values"].size()):
-				ob.add_item(str(opts["labels"][i]))
-			ob.set_meta("values", opts["values"])
+			# 可选下拉：第一个选项是「不写这个字段」（值 = 空串），
+			# 用来表达「这一项跟我没关系」（比如 stat 只对 stat_mod 有意义）。
+			if bool(f.get("optional", false)):
+				ob.add_item("（不写）")
+				ob.set_meta("values", [""] + opts["values"])
+				for i in range(opts["values"].size()):
+					ob.add_item(str(opts["labels"][i]))
+			else:
+				for i in range(opts["values"].size()):
+					ob.add_item(str(opts["labels"][i]))
+				ob.set_meta("values", opts["values"])
 			ob.item_selected.connect(_on_field_changed)
 			_widgets[key] = ob
 			return ob
@@ -557,6 +774,34 @@ func _resolve_options(src) -> Dictionary:
 			for kw in _keyword_entries():
 				values.append(str(kw.get("id", "")))
 				labels.append(str(kw.get("name", kw.get("id", ""))))
+		MakerSchema.SRC_EFFECTS:
+			# 特效选项来自 effects.json —— 在特效页加一条，单位卡/总部卡的 abilities 立刻可选
+			for eff in CardLib.effect_catalog():
+				var eid := str(eff.get("id", ""))
+				var enm := str(eff.get("name", eid))
+				var etrig := str(eff.get("trigger", ""))
+				values.append(eid)
+				labels.append("%s（%s）" % [enm, str(CardLib.EFFECT_TRIGGER_NAMES.get(etrig, etrig))])
+		MakerSchema.SRC_HQS:
+			for h in CardLib.hq_catalog():
+				values.append(str(h.get("id", "")))
+				labels.append(str(h.get("name", h.get("id", ""))))
+		MakerSchema.SRC_EFFECT_TRIGGERS:
+			for t in CardLib.EFFECT_TRIGGERS:
+				values.append(str(t))
+				labels.append(str(CardLib.EFFECT_TRIGGER_NAMES.get(str(t), str(t))))
+		MakerSchema.SRC_EFFECT_SCOPES:
+			for s in CardLib.EFFECT_SCOPES:
+				values.append(str(s))
+				labels.append(str(CardLib.EFFECT_SCOPE_NAMES.get(str(s), str(s))))
+		MakerSchema.SRC_EFFECT_KINDS:
+			for k in CardLib.EFFECT_KINDS:
+				values.append(str(k))
+				labels.append(str(CardLib.EFFECT_KIND_NAMES.get(str(k), str(k))))
+		MakerSchema.SRC_CARD_IDS:
+			for c in _all_cards():
+				values.append(str(c.get("id", "")))
+				labels.append("%s（%s）" % [str(c.get("name", "")), str(c.get("id", ""))])
 
 	return {"values": values, "labels": labels}
 
@@ -648,7 +893,11 @@ func _widget_value(f: Dictionary):
 		MakerSchema.W_CHOICE:
 			var vals: Array = w.get_meta("values", [])
 			var i := int(w.selected)
-			return str(vals[i]) if i >= 0 and i < vals.size() else ""
+			var picked := str(vals[i]) if i >= 0 and i < vals.size() else ""
+			# 可选下拉选了「（不写）」→ 不写这个键
+			if bool(f.get("optional", false)) and picked == "":
+				return null
+			return picked
 		MakerSchema.W_MULTI:
 			var picked: Array = []
 			for cb in w.get_children():
@@ -683,7 +932,7 @@ func _entry_to_form(entry: Dictionary) -> void:
 					w.value = float(v) if v != null else float(f.get("min", 0.0))
 			MakerSchema.W_CHOICE:
 				var vals: Array = w.get_meta("values", [])
-				var idx := vals.find(str(v)) if v != null else -1
+				var idx := vals.find(str(v)) if v != null else 0
 				w.select(idx if idx >= 0 else 0)
 			MakerSchema.W_MULTI:
 				var arr: Array = v if typeof(v) == TYPE_ARRAY else ([] if v == null else [v])
@@ -733,6 +982,21 @@ func _refresh_refs(entry: Dictionary) -> void:
 		_pt_refs.add_theme_color_override("font_color", UiTheme.WARN)
 
 func _refresh_preview() -> void:
+	_preview_card.visible = false
+	_preview_text_root.visible = true
+	if _is_deck_doc(_doc):
+		_deck_refresh_total()
+		_refresh_refs({})
+		var d := _deck_read()
+		var total := CardLib.deck_total(d.get("cards", []) as Array)
+		_pt_title.text = str(d.get("name", "")) if str(d.get("name", "")) != "" else "（未命名牌组）"
+		var hq_entry := CardLib.find_entry(CardLib.hq_catalog(), str(d.get("hq", "")))
+		_pt_meta.text = "总部：%s · %d 防" % [
+			str(hq_entry.get("name", "（未选）")), int(hq_entry.get("defense", 0))]
+		_pt_body.text = "%d 张普通卡 + 1 张总部\n（%s）" % [total, _deck_path.get_file() if _deck_path != "" else "还没选文件"]
+		_pt_foot.text = "需要正好 %d 张" % CardLib.DECK_SIZE
+		return
+
 	var entry := _form_to_entry()
 	var use_card := str(_doc.get("preview", "card")) == "card"
 	_preview_card.visible = use_card
@@ -773,6 +1037,52 @@ func _refresh_preview() -> void:
 					])
 		_pt_body.text = "\n".join(lines) if not lines.is_empty() else "（没有免疫，也没有元素盾）"
 		_pt_foot.text = str(entry.get("id", ""))
+	elif doc_id == "effect":
+		var trig := str(entry.get("trigger", ""))
+		var scp := str(entry.get("scope", ""))
+		var knd := str(entry.get("kind", ""))
+		_pt_meta.text = "%s · %s · %s" % [
+			str(CardLib.EFFECT_TRIGGER_NAMES.get(trig, trig)),
+			str(CardLib.EFFECT_SCOPE_NAMES.get(scp, scp)),
+			str(CardLib.EFFECT_KIND_NAMES.get(knd, knd)),
+		]
+		var body := ""
+		if knd == "stat_mod":
+			body = "%s %+d" % [str(entry.get("stat", "attack")), int(entry.get("value", 0))]
+			if entry.has("value_defense"):
+				body += " / 防御 %+d" % int(entry["value_defense"])
+		elif knd == "add_card":
+			body = "加入手牌：%s" % str(entry.get("card_id", ""))
+		elif knd in ["damage", "heal", "draw", "reduce_damage", "deny_draw"]:
+			body = "%s %d" % [str(CardLib.EFFECT_KIND_NAMES.get(knd, knd)), int(entry.get("value", 0))]
+		else:
+			body = str(CardLib.EFFECT_KIND_NAMES.get(knd, knd))
+		if trig == "active":
+			body += "\n主动技能：花 %d 能量" % int(entry.get("cost", 0))
+		if bool(entry.get("once", false)):
+			body += "\n一生只触发一次"
+		_pt_body.text = body + "\n\n" + str(entry.get("desc", ""))
+		if not bool(entry.get("implemented", false)):
+			_pt_body.text += "\n\n⚠ 未实装：只写进数据，代码不会认它"
+		_pt_foot.text = str(entry.get("id", ""))
+	elif doc_id == "hq":
+		_pt_meta.text = "总部 · %d 防" % int(entry.get("defense", 0))
+		_pt_meta.add_theme_color_override("font_color", UiTheme.element_color(str(entry.get("element", "none"))))
+		var names: Array[String] = []
+		var abs: Variant = entry.get("abilities", [])
+		if typeof(abs) == TYPE_ARRAY:
+			for ab in abs:
+				var eff := CardLib.effect_by_id(str(ab))
+				if eff.is_empty():
+					names.append(str(ab) + "（不存在）")
+				else:
+					var tag := "主动" if str(eff.get("trigger", "")) == "active" else "常态"
+					names.append("%s[%s]" % [str(eff.get("name", ab)), tag])
+		_pt_body.text = "开局自动部署到己方支援线 0 号格\n不进牌库、不占 count\n\n" + (
+			"、".join(names) if not names.is_empty() else "（没有任何特效）")
+		if str(entry.get("desc", "")) != "":
+			_pt_body.text += "\n\n" + str(entry.get("desc", ""))
+		_pt_foot.text = str(entry.get("id", ""))
 	elif doc_id == "element":
 		_pt_meta.text = "元素 · %s" % Element.display_name(str(entry.get("id", "")))
 		_pt_body.text = "附着持续 %d 回合\n\n改这个元素记得同步改 src/core/element.gd" % int(entry.get("duration", 2))
@@ -808,6 +1118,7 @@ func _reload() -> void:
 			_errors.text = "[color=#ff6b66]%s[/color]" % str(r["error"])
 			return
 		_tables[p] = r["entries"]
+	_deck_paths = CardLib.list_deck_paths()
 	_rebuild_form()
 	_refresh_list()
 	# 启动时自动选中第一条，免得表单空着让人以为坏了
@@ -816,8 +1127,15 @@ func _reload() -> void:
 		_on_list_selected(0)
 	var parts: Array[String] = []
 	for d in _docs:
-		parts.append("%s %d" % [str(d.get("label", "")), _entries_of(d).size()])
+		if _is_deck_doc(d):
+			parts.append("%s %d" % [str(d.get("label", "")), _deck_paths.size()])
+		else:
+			parts.append("%s %d" % [str(d.get("label", "")), _entries_of(d).size()])
 	_set_status("已载入 —— " + "、".join(parts), UiTheme.TEXT_DIM)
+
+
+func _is_deck_doc(d: Dictionary) -> bool:
+	return str(d.get("layout", MakerSchema.LAYOUT_FORM)) == MakerSchema.LAYOUT_DECK
 
 
 func _array_key_of_path(path: String) -> String:
@@ -852,6 +1170,20 @@ func _refresh_list() -> void:
 		keep = str(_widgets["id"].text)
 	_entry_ids.clear()
 	_list.clear()
+
+	# 牌组页签：左栏列的是「文件」，不是「表里的一项」
+	if _is_deck_doc(_doc):
+		for p in _deck_paths:
+			var d := CardLib.read_deck(p)
+			var nm := str(d.get("name", "")) if bool(d["ok"]) else "（读不出来）"
+			_entry_ids.append(p)
+			_list.add_item("%s  (%s)" % [nm, p.get_file()])
+		for i in range(_entry_ids.size()):
+			if _entry_ids[i] == _deck_path:
+				_list.select(i)
+				break
+		return
+
 	var needle := _filter.text.strip_edges().to_lower() if _filter != null else ""
 	var entries := _entries_of(_doc)
 	for c in entries:
@@ -869,6 +1201,9 @@ func _refresh_list() -> void:
 
 ## 当前表单的校验问题（查重时把自己排除掉）
 func _current_errors() -> Array[String]:
+	if _is_deck_doc(_doc):
+		var d := _deck_read()
+		return CardLib.validate_deck(str(d["name"]), str(d["hq"]), d["cards"] as Array)
 	var entry := _form_to_entry()
 	var taken: Array[String] = []
 	for id in CardLib.collect_ids(_entries_of(_doc)):
@@ -891,6 +1226,13 @@ func _validate_entry(entry: Dictionary, taken: Array[String]) -> Array[String]:
 			return CardLib.validate_enemy(entry, taken)
 		"element":
 			return CardLib.validate_element(entry, taken)
+		"effect":
+			return CardLib.validate_effect(entry, taken)
+		"hq":
+			return CardLib.validate_hq(entry, taken)
+		"deck":
+			var d := _deck_read()
+			return CardLib.validate_deck(str(d["name"]), str(d["hq"]), d["cards"] as Array)
 		_:
 			return CardLib.validate_card(entry, taken)
 
@@ -899,6 +1241,7 @@ func _on_field_changed(_x = null) -> void:
 	if _saving:
 		return
 	_dirty = true
+	_deck_refresh_total()
 	_refresh_preview()
 	_refresh_validation()
 
@@ -928,12 +1271,13 @@ func _on_doc_changed(index: int) -> void:
 	_doc = _docs[index]
 	_original_id = ""
 	_is_new = true
+	_deck_path = ""
 	_rebuild_form()
 	_refresh_list()
 	if _list.item_count > 0:
 		_list.select(0)
 		_on_list_selected(0)
-	else:
+	elif not _is_deck_doc(_doc):
 		_on_new_pressed()
 	_refresh_validation()
 	_set_status("已切到「%s」" % str(_doc.get("label", "")), UiTheme.TEXT_DIM)
@@ -945,6 +1289,12 @@ func _on_filter_changed(_t: String) -> void:
 
 func _on_list_selected(index: int) -> void:
 	if index < 0 or index >= _entry_ids.size():
+		return
+	if _is_deck_doc(_doc):
+		_deck_path = _entry_ids[index]
+		_rebuild_form()
+		_refresh_validation()
+		_set_status("已载入牌组 " + _deck_path.get_file(), UiTheme.TEXT_DIM)
 		return
 	var id := _entry_ids[index]
 	var entry := CardLib.find_entry(_entries_of(_doc), id)
@@ -959,6 +1309,28 @@ func _on_list_selected(index: int) -> void:
 
 
 func _on_new_pressed() -> void:
+	if _is_deck_doc(_doc):
+		# 牌组是「一个文件一套」，新建 = 造一个新文件
+		var n := 1
+		var new_path := ""
+		while true:
+			new_path = "res://data/decks/new_deck_%d.json" % n
+			if not _deck_paths.has(new_path) and not FileAccess.file_exists(new_path):
+				break
+			n += 1
+		var deck := CardLib.blank_deck()
+		deck["name"] = "新牌组 %d" % n
+		var err := CardLib.save_deck(new_path, deck)
+		if err != "":
+			# 空牌组总张数 0 不过 39 张的校验，属于正常：先建文件再填卡
+			_set_status("新牌组要先把 39 张填满才能保存（" + err + "）", UiTheme.WARN)
+			return
+		_deck_path = new_path
+		_deck_paths = CardLib.list_deck_paths()
+		_rebuild_form()
+		_refresh_list()
+		_set_status("已新建 " + new_path.get_file(), UiTheme.OK)
+		return
 	var used := CardLib.collect_ids(_entries_of(_doc))
 	var prefix := str(_doc.get("blank_prefix", "new_"))
 	var n := 1
@@ -982,6 +1354,35 @@ func _on_new_pressed() -> void:
 
 
 func _on_duplicate_pressed() -> void:
+	if _is_deck_doc(_doc):
+		# 复制牌组 = 把当前牌组另存成一个新文件
+		var cur := CardLib.read_deck(_deck_path)
+		if not bool(cur["ok"]):
+			_set_status("当前牌组读不出来，没法复制", UiTheme.ERR)
+			return
+		var n := 1
+		var new_path := ""
+		while true:
+			new_path = "res://data/decks/%s_copy%d.json" % [_deck_path.get_basename().get_file(), n]
+			if not FileAccess.file_exists(new_path):
+				break
+			n += 1
+		var twin := {
+			"name": str(cur["name"]) + " 副本",
+			"hq": str(cur["hq"]),
+			"cards": cur["lines"],
+		}
+		var err := CardLib.save_deck(new_path, twin)
+		if err != "":
+			_set_status("复制失败：" + err, UiTheme.ERR)
+			return
+		_deck_path = new_path
+		_deck_paths = CardLib.list_deck_paths()
+		_rebuild_form()
+		_refresh_list()
+		_select_id(new_path)
+		_set_status("已复制为 " + new_path.get_file(), UiTheme.OK)
+		return
 	var entry := _form_to_entry()
 	var used := CardLib.collect_ids(_entries_of(_doc))
 	var base := str(entry.get("id", "copy"))
@@ -1002,6 +1403,21 @@ func _on_duplicate_pressed() -> void:
 
 
 func _on_delete_pressed() -> void:
+	if _is_deck_doc(_doc):
+		if _deck_path == "" or not FileAccess.file_exists(_deck_path):
+			_set_status("当前没有可删的牌组文件", UiTheme.WARN)
+			return
+		var gone_name := _deck_path.get_file()
+		var err := CardLib.delete_deck(_deck_path)
+		if err != "":
+			_set_status("删除失败：" + err, UiTheme.ERR)
+			return
+		_deck_path = ""
+		_deck_paths = CardLib.list_deck_paths()
+		_rebuild_form()
+		_refresh_list()
+		_set_status("已删除牌组文件 " + gone_name, UiTheme.OK)
+		return
 	if _is_new or _original_id == "":
 		_set_status("当前不是已保存的条目，没有可删的", UiTheme.WARN)
 		return
@@ -1043,6 +1459,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _save() -> void:
+	if _is_deck_doc(_doc):
+		_save_deck()
+		return
 	if _save_btn.disabled:
 		_set_status("校验没通过，先修字段", UiTheme.ERR)
 		return
@@ -1084,7 +1503,6 @@ func _select_id(id: String) -> void:
 	if idx >= 0:
 		_list.select(idx)
 		_on_list_selected(idx)
-
 
 func _set_status(text: String, color: Color) -> void:
 	_status.text = text
@@ -1147,7 +1565,7 @@ func _do_shot(path: String, frames: int) -> void:
 ##   截图只能证明画出来了；这个能证明信号连接、校验、写回、刷新整条链路都通。
 ## 用法：
 ##   godot --path . tools/unit_maker.tscn -- --selftest
-const SELFTEST_CHECKS := 84
+const SELFTEST_CHECKS := 114
 
 var _st_checks := 0
 var _st_fails := 0
@@ -1178,6 +1596,8 @@ func _run_selftest() -> void:
 	var bak_cards := FileAccess.get_file_as_string(CardLib.CARDS_PATH)
 	var bak_kw := FileAccess.get_file_as_string(CardLib.KEYWORDS_PATH)
 	var bak_enemies := FileAccess.get_file_as_string(CardLib.ENEMIES_PATH)
+	var bak_effects := FileAccess.get_file_as_string(CardLib.EFFECTS_PATH)
+	var bak_hqs := FileAccess.get_file_as_string(CardLib.HQS_PATH)
 	_st(bak_cards.length() > 0, "起步：能读到 cards.json 原文（%d 字节）" % bak_cards.length())
 	_st(bak_kw.length() > 0, "起步：能读到 keywords.json 原文（%d 字节）" % bak_kw.length())
 	_st(bak_enemies.length() > 0, "起步：能读到 enemies.json 原文（%d 字节）" % bak_enemies.length())
@@ -1197,12 +1617,13 @@ func _run_selftest() -> void:
 		"unit 文档的 key_order 与 CardLib.KEY_ORDER 一致（否则每次保存造假 diff）")
 	_st(MakerSchema.document("keyword")["key_order"] == CardLib.KEYWORD_KEY_ORDER,
 		"keyword 文档的 key_order 与 CardLib.KEYWORD_KEY_ORDER 一致")
-	_st(MakerSchema.paths().size() == 4, "注册表涉及 %d 个数据文件（去重后，应为 4：cards/keywords/enemies/elements）" % MakerSchema.paths().size())
+	_st(MakerSchema.paths().size() == 6, "注册表涉及 %d 个数据文件（去重后，应为 6：cards/keywords/enemies/elements/effects/hqs）" % MakerSchema.paths().size())
 	_st(MakerSchema.document("enemy")["key_order"] == CardLib.ENEMY_KEY_ORDER,
 		"enemy 文档的 key_order 与 CardLib.ENEMY_KEY_ORDER 一致")
 	_st(MakerSchema.document("element")["key_order"] == CardLib.ELEMENT_KEY_ORDER,
 		"element 文档的 key_order 与 CardLib.ELEMENT_KEY_ORDER 一致")
-	_st(MakerSchema.documents().size() == 5, "注册表共 %d 个页签（应为 5）" % MakerSchema.documents().size())
+	_st(MakerSchema.documents().size() == 8,
+		"注册表共 %d 个页签（应为 8：单位/指令/词条/敌人/元素/特效/总部/牌组）" % MakerSchema.documents().size())
 
 	# ---- 1. 单位卡页：选卡 → 表单被填充
 	_switch_doc("unit")
@@ -1383,13 +1804,95 @@ func _run_selftest() -> void:
 	_st(el_refs.size() > 0, "water 被 %d 处引用" % el_refs.size())
 	_st(CardLib.referrers_to("keyword", "no_such_keyword").is_empty(), "不存在的 id → 引用列表为空")
 
-	# ---- 收尾：四个文件都还原成自检前的样子
+	# ---- 16. 特效页：列出 → 载入 → 改字段 → 保存 → 删回
+	var eff0: int = CardLib.effect_catalog().size()
+	_switch_doc("effect")
+	_st(_entry_ids.size() == eff0, "特效页列出 %d 条（文件里 %d 条）" % [_entry_ids.size(), eff0])
+	_select_id("heavy_armor_1")
+	_st(_widget_text("name") == "重甲 1", "载入 heavy_armor_1 → 名字（实际 %s）" % _widget_text("name"))
+	_st(_widget_choice("trigger") == "passive", "载入 → trigger=passive（实际 %s）" % _widget_choice("trigger"))
+	_st(_widget_choice("kind") == "reduce_damage", "载入 → kind=reduce_damage（实际 %s）" % _widget_choice("kind"))
+	_st(_widget_val("value") == 1, "载入 → value=1（实际 %d）" % _widget_val("value"))
+	_st(not _save_btn.disabled, "载入的现成特效 → 校验通过")
+	# 数据契约：active 技能必须写 once_per_turn（否则一回合能无限点）
+	_set_widget_choice("trigger", "active")
+	_on_field_changed()
+	_st(_save_btn.disabled, "active 技能没勾 once_per_turn → 保存被拦（数据契约）")
+	_set_widget_choice("trigger", "passive")
+	_on_field_changed()
+	_st(not _save_btn.disabled, "改回 passive → 恢复可保存")
+	# 新建 + 保存 + 删除
+	_on_new_pressed()
+	_st(_original_id == "", "新建特效 → 还没落盘")
+	_st(str(_widget_text("id")).begins_with("new_effect_"), "新特效 id 前缀 new_effect_（%s）" % _widget_text("id"))
+	_set_widget_text("id", "selftest_effect_x")
+	_set_widget_text("name", "自检特效")
+	# blank_effect 的默认 kind 是 stat_mod → 必须选一个 stat，否则数据契约拦下
+	_set_widget_choice("stat", "attack")
+	_on_field_changed()
+	_st(not _save_btn.disabled, "合法新特效 → 可保存")
+	_on_save_pressed()
+	_st(CardLib.effect_catalog().size() == eff0 + 1, "保存新特效 → %d 条" % CardLib.effect_catalog().size())
+	_on_delete_pressed()
+	_st(CardLib.effect_catalog().size() == eff0, "删除后特效回到 %d 条" % eff0)
+
+	# ---- 17. 总部页：列出 → 载入 → 有特效的总部 → 保存
+	var hq0: int = CardLib.hq_catalog().size()
+	_switch_doc("hq")
+	_st(_entry_ids.size() == hq0, "总部页列出 %d 张（文件里 %d 张）" % [_entry_ids.size(), hq0])
+	_select_id("hq_command")
+	_st(_widget_text("name") == "前线指挥所", "载入 hq_command → 名字（实际 %s）" % _widget_text("name"))
+	_st(_widget_val("defense") == 18, "载入 → defense=18（实际 %d）" % _widget_val("defense"))
+	_st(not CardLib.active_effects_of(CardLib.find_entry(CardLib.hq_catalog(), "hq_command")).is_empty(),
+		"hq_command 带主动技能（active_effects_of 认出来了）")
+	_st(CardLib.referrers_to("hq", "hq_default").size() >= 2,
+		"hq_default 被 %d 套牌组选定" % CardLib.referrers_to("hq", "hq_default").size())
+	# 新建总部 + 保存 + 删除
+	_on_new_pressed()
+	_set_widget_text("id", "selftest_hq_x")
+	_set_widget_text("name", "自检总部")
+	_on_field_changed()
+	_st(not _save_btn.disabled, "合法新总部 → 可保存")
+	_on_save_pressed()
+	_st(CardLib.hq_catalog().size() == hq0 + 1, "保存新总部 → %d 张" % CardLib.hq_catalog().size())
+	_on_delete_pressed()
+	_st(CardLib.hq_catalog().size() == hq0, "删除后总部回到 %d 张" % hq0)
+
+	# ---- 18. 牌组页：列出文件 → 载入 → 39 张判定 → 改张数被拦
+	_switch_doc("deck")
+	_st(_entry_ids.size() >= 2, "牌组页列出 %d 个文件" % _entry_ids.size())
+	_st(_deck_name != null and _deck_hq != null, "牌组表单造出来了（名字 + 总部下拉）")
+	var d0 := _deck_read()
+	_st(CardLib.deck_total(d0["cards"] as Array) == CardLib.DECK_SIZE,
+		"载入的牌组正好 %d 张（实际 %d）" % [CardLib.DECK_SIZE, CardLib.deck_total(d0["cards"] as Array)])
+	_st(not _save_btn.disabled, "合法牌组 → 校验通过")
+	# 总张数改成 38 → 必须被拦
+	var rows := _deck_rows.get_children()
+	if rows.size() > 0:
+		var first_row := rows[0]
+		var cnt_spin: SpinBox = first_row.get_children()[1]
+		var old_cnt := int(cnt_spin.value)
+		if old_cnt > 1:
+			cnt_spin.value = old_cnt - 1
+			_on_field_changed()
+			_st(_save_btn.disabled, "总张数 38 → 保存被拦（必须正好 39）")
+			cnt_spin.value = old_cnt
+			_on_field_changed()
+			_st(not _save_btn.disabled, "改回 39 → 恢复可保存")
+	_st(_deck_total != null and _deck_total.text.contains("39"), "张数提示条显示 39（%s）" % (
+		_deck_total.text if _deck_total != null else "null"))
+
+	# ---- 收尾：所有被自检碰过的文件都还原成自检前的样子
 	var werr1 := CardLib.write_text(CardLib.CARDS_PATH, bak_cards)
 	_st(werr1 == "", "还原 cards.json（%s）" % werr1)
 	var werr2 := CardLib.write_text(CardLib.KEYWORDS_PATH, bak_kw)
 	_st(werr2 == "", "还原 keywords.json（%s）" % werr2)
 	var werr3 := CardLib.write_text(CardLib.ENEMIES_PATH, bak_enemies)
 	_st(werr3 == "", "还原 enemies.json（%s）" % werr3)
+	var werr4 := CardLib.write_text(CardLib.EFFECTS_PATH, bak_effects)
+	_st(werr4 == "", "还原 effects.json（%s）" % werr4)
+	var werr5 := CardLib.write_text(CardLib.HQS_PATH, bak_hqs)
+	_st(werr5 == "", "还原 hqs.json（%s）" % werr5)
 	var c4 := CardLib.find_card(CardLib.read(CardLib.CARDS_PATH)["cards"], "footman")
 	_st(int(c4.get("attack", 0)) == 1, "还原后 footman.attack 回到 1（实际 %d）" % int(c4.get("attack", 0)))
 	var k4 := CardLib.find_entry(CardLib.read_table(CardLib.KEYWORDS_PATH, "keywords")["entries"], "blitz")
@@ -1461,6 +1964,18 @@ func _widget_choice(key: String) -> String:
 		var i := int(w.selected)
 		return str(vals[i]) if i >= 0 and i < vals.size() else ""
 	return ""
+
+
+## 把下拉框切到某个**值**（不是下标）
+func _set_widget_choice(key: String, value: String) -> void:
+	if not _widgets.has(key):
+		return
+	var w = _widgets[key]
+	if w is OptionButton:
+		var vals: Array = w.get_meta("values", [])
+		var i := vals.find(value)
+		if i >= 0:
+			w.select(i)
 
 
 func _set_widget_text(key: String, text: String) -> void:

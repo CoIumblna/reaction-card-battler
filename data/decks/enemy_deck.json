@@ -1,6 +1,7 @@
 {
-  "_note": "敌方默认牌组：39 张 + 1 HQ。与玩家镜像，用于 balance_sim 基准。",
+  "_note": "敌方默认牌组：1 张总部卡 + 39 张普通卡。与玩家镜像，用于 balance_sim 基准。",
   "name": "敌方默认牌组",
+  "hq": "hq_default",
   "cards": [
     { "id": "footman", "count": 4 },
     { "id": "archer", "count": 4 },

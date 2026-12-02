@@ -378,7 +378,42 @@ if (-not (Test-Path $makerScene)) {
     }
 }
 
-# ---------------------------------------------------------------- 12. CardView 回归
+# ---------------------------------------------------------------- 12. 牌组构筑器端到端
+$sectionTitle = "[12] 牌组构筑器端到端（tools/deck_builder.gd 的界面自检）"
+$deckScene = Join-Path $ProjectRoot "tools\deck_builder.tscn"
+$playerDeck = Join-Path $ProjectRoot "data\decks\player_deck.json"
+if (-not (Test-Path $deckScene)) {
+    Say-Info "还没有 tools/deck_builder.tscn，跳过"
+} else {
+    # 与 [11] 同样的判据：跑完与跑之前字节一致，而不是看 git status
+    $dhBefore = $null
+    if (Test-Path $playerDeck) { $dhBefore = (Get-FileHash $playerDeck -Algorithm SHA256).Hash }
+
+    $dbout = & $Godot --path $ProjectRoot --headless tools/deck_builder.tscn -- --selftest 2>&1 | Out-String
+    if ($dbout.Contains("PASS") -and (-not $dbout.Contains("[FAIL]")) -and (-not $dbout.Contains("SCRIPT ERROR"))) {
+        $m = [regex]::Match($dbout, "共 (\d+) 项检查")
+        $cnt = if ($m.Success) { $m.Groups[1].Value } else { "?" }
+        Say-Ok ("牌组构筑器自检（载入/筛卡/加减/换总部/保存/还原）{0} 项全通过" -f $cnt)
+    } else {
+        Say-Fail "牌组构筑器自检没过 —— 工具可能写坏 player_deck.json"
+        Show-Section
+        Write-Host $dbout
+        Say-Info "手动跑：& `$g --path . --headless tools/deck_builder.tscn -- --selftest"
+    }
+
+    $dhAfter = $null
+    if (Test-Path $playerDeck) { $dhAfter = (Get-FileHash $playerDeck -Algorithm SHA256).Hash }
+    if ($dhBefore -eq $dhAfter) {
+        Say-Ok "自检跑完 player_deck.json 与跑之前逐字节一致（数据已还原）"
+    } elseif ($dhBefore -eq $null -or $dhAfter -eq $null) {
+        Say-Warn "player_deck.json 在自检前后有一侧不存在，无法比对"
+    } else {
+        Say-Fail "自检跑完 player_deck.json 与跑之前不一致 —— 工具没把数据还原干净"
+        Say-Info "手工核对：git diff data/decks/player_deck.json；确认是自检残留后 git checkout -- 它"
+    }
+}
+
+# ---------------------------------------------------------------- 13. CardView 回归
 $sectionTitle = "[12] CardView 回归 tools/test_card_view.gd（多卡串色 / 卡图路径）"
 $cvTest = Join-Path $ProjectRoot "tools\test_card_view.gd"
 if (-not (Test-Path $cvTest)) {
