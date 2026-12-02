@@ -1451,6 +1451,27 @@ $env:NO_PAUSE=1; cmd /c run_tests.bat
 
 **交给我时给什么**：`git diff src/core/unit.gd` 的输出（或直接说「第 1 步改完了」）。我会复核 diff、独立跑红基线 + 主套、再故意改坏一处验证测试是真红（反假绿），然后在这里回填进度表并下发第 2 步。
 
+#### 第 1 步的参考答案（**不要照抄，写完再看**）
+
+> 教练为了校验上表的数字在 worktree 里实现过一份，放在这里供你**对答案**。
+> **先自己写完、跑出数字、再来看这里对差异** —— 直接抄就废掉这个练习了（HANDOFF §2.1 第 5 条）。
+> 重点看的是**三个判断点你的结论和这里是否一致**，不是代码写法。
+
+| 判断点 | 参考做法 | 为什么 |
+|---|---|---|
+| 常量放哪 | 紧挨 `MAX_AMOUNT` / `MAX_AURAS` 那两行下方 | 三个常量都是「盾」这一个概念的，跟普通附着上限放一起，读的人一眼看到对比 |
+| `innate_template` 存什么 | `slot.duplicate()` —— **一份独立字典** | 槽被 `remove_at()` 时模板不能跟着没 |
+| 槽字典要不要写 `innate` 键 | **要**，普通槽也要显式写 `"innate": false` | 第 2、7 步到处要读这个键；缺省值靠 `a.get("innate", false)` 兜，但**写出来**能让第 7 段的「新加的普通槽显式写了 innate = false」直接过 |
+| `innate_timer` 初值 | 有 innate 槽 → `INNATE_REGEN_TURNS`；没有 → `0` | 满盾契约要求恒等于 3；无盾时该值不会被读到（`tick_innate_shield` 先判模板空） |
+| `get_innate_shield` 返回什么 | `return a`（槽本身） | 第 3 步要直接改 `amount`；照抄 `get_aura()` 约定 |
+| `active_innate_shields` 返回什么 | 槽本身的数组（`out.append(a)`） | 和 `get_innate_shield` 同口径 |
+| `has_innate_shield` 怎么实现 | `return not get_innate_shield(element_id).is_empty()` | 复用，别再写一遍循环（写两遍以后改一处漏一处） |
+
+**一个容易忽略的细节**：`from_dict` 里 `innate_template.clear()` 要写 —— 因为 `from_dict` 是静态工厂、每次新建 Unit，理论上不清也空，但 `Unit.new()` 之后如果被复用过（现在的代码没有，将来可能有）就会残留。写上不花钱。
+
+**另一个**：`innate_timer` 用 `if/else` 别用三元 `A if cond else B` 赋值给 **已声明类型的 int 字段**时是安全的，但如果你写成 `newu.innate_timer = INNATE_REGEN_TURNS if ... else 0`，GDScript 类型推断偶尔会抱怨；写成 `if/else` 两块最稳。<br>
+（这不是必须，只是省得你为一个类型推断警告 debug 五分钟。）
+
 ---
 
 
