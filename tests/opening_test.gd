@@ -158,8 +158,10 @@ func _test_first_turn_draw() -> void:
 
 	var e := _new_battle_first_enemy()
 	e.start_battle()
+	# M3.8a 起敌方 AI 会打指令卡，手牌数不再等于「没抽牌」，改用牌库数判定（牌库只受抽牌影响）。
+	var e_deck_before: int = e.enemy_deck.size()
 	e.begin_first_turn()
-	_check_eq(e.enemy_hand.size(), 4, "敌方先手：敌方第 1 回合不抽牌（手牌仍 4）")
+	_check_eq(e.enemy_deck.size(), e_deck_before, "敌方先手：敌方第 1 回合不抽牌（牌库数不变）")
 	_check_eq(e.hand.size(), 6, "敌方先手：玩家（后手）第 1 回合照常抽 1（5 → 6）")
 
 	b.end_turn()   # 玩家结束 → 敌方第 1 回合 → 玩家第 2 回合

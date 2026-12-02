@@ -42,6 +42,14 @@ func _initialize() -> void:
 		print("FAIL")
 		quit(1)
 
+## M3.8a 起 AI 会打指令卡。这些用例测的是状态/关键词/牌库机制，不是指令卡，
+## 所以牌组只放单位卡，避免 AI 用火球把被测单位打死（见 §43.A.6）。
+func _unit_only_cards() -> Array:
+	var out: Array = []
+	for c in DataLoader.load_cards():
+		if c.type == "unit":
+			out.append(c)
+	return out
 
 func _check(condition: bool, message: String) -> void:
 	checks += 1
@@ -63,7 +71,7 @@ func _new_battle(player_hp: int = 60, p_deck: Array = []) -> Battle:
 	var enemies: Array[Unit] = [enemy]
 	var cards: Array = p_deck
 	if cards.is_empty():
-		cards = DataLoader.load_cards()
+		cards = _unit_only_cards()
 	b.setup(player, enemies, cards, table, 20261115)
 	return b
 
