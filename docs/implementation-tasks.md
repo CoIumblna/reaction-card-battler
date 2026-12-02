@@ -1420,6 +1420,9 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 > | **Godot 的 `checks`** | 22 | **23** | 恒比上排小 1 |
 >
 > **对不上就是有段被静默跳过，别改 `EXPECTED_CHECKS` 去迁就。**
+>
+> 上表这组数字**不是估的**：教练在 `git worktree` 里的参考实现上实测过一遍（主套 20 文件也复验全绿），
+> 结果就是 `共 23 项检查，失败 11 项` / `24 checks / 11 failed`。你的实现走了不同路线但数字必须一致 —— 不一致就是漏了断言。
 
 | 该步转绿 | 说明 |
 |---|---|
