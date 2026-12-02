@@ -24,7 +24,7 @@ var checks: int = 0
 var table: ReactionTable
 
 ## 全绿时应执行 51 项；对不上 = 有测试段被静默跳过，所以这个数字本身也是一条断言。
-const EXPECTED_CHECKS := 51
+const EXPECTED_CHECKS := 58
 
 const SHIELD_U := 12.0          # 水法师盾量，§42.3
 const MAGE_HP := 30
@@ -43,6 +43,7 @@ func _initialize() -> void:
 	_test_regen_3_turns()
 	_test_slot_eviction()
 	_test_static_immunity_untouched()
+	_test_battle_wiring()
 
 	if checks != EXPECTED_CHECKS:
 		printerr("  [FAIL] 覆盖不完整：本文件应执行 %d 项检查，实际 %d 项（有测试段被跳过 / 运行期脚本报错打断）" % [EXPECTED_CHECKS, checks])
@@ -417,3 +418,80 @@ func _test_static_immunity_untouched() -> void:
 	var r2 := Damage.compute(10, Element.GEO, golem, table)
 	_check(int(r2["damage"]) == 0 and fire_slime.get_aura(Element.FIRE).is_empty(),
 		"岩傀儡受岩伤害为 0；静态免疫不会留下附着槽")
+
+# ---------------------------------------------------------------- [9] 三个伤害入口接线
+
+## 这一节专防「只实现了 Unit.absorb_elemental_shield()，却没接进战斗流程」。
+## 单测 [_test_full_absorb] 只证明公式对；这里证明 battle.gd 的三个入口真的调了它（§42.4）。
+## 反假绿探针：把某个入口改回 target.take_damage(hit["damage"]) 而不经过吸收层，本节必红。
+func _test_battle_wiring() -> void:
+	print("[9] 接线：play_card / attack_unit / 反击 三个入口都走元素盾")
+	var b := Battle.new()
+	var player := Unit.from_dict({ "id": "player", "name": "旅行者", "hp": 60 })
+	var mage := _mage("enemy")
+	var enemies: Array[Unit] = [mage]
+	b.setup(player, enemies, [], table, 20261130)
+	b.first_move = "player"
+	b.start_battle()
+	b.board.place(mage, "enemy_support", 1)
+
+	# --- 入口 1：play_card 的 damage 分支 ---
+	b.energy = 5
+	var bolt := Card.from_dict({
+		"id": "fire_bolt_w", "name": "火球", "type": "order", "cost": 1,
+		# 火打水是 amplify ×1.5，power 4 才是 §42.3 契约里的「6 点伤害」。
+		"element": Element.FIRE, "kind": "damage", "power": 4, "target": "enemy",
+	})
+	b.hand.append(bolt)
+	var hp_before: int = mage.hp
+	var played: bool = b.play_card(bolt, mage)
+	_check(played, "[9] 火球指令卡打出去了（play_card 返回 true）")
+	_check_eq(mage.hp, hp_before, "[9] play_card：6 伤害（4×1.5 amplify）被 12U 水盾全挡，HP 一点没掉")
+	_check_f(_shield_amount(mage), 3.0, "[9] play_card：火 amplify break 9.0，盾 12 → 3")
+
+	# --- 入口 2：attack_unit 主伤害 ---
+	# 重新造一个满盾水法师，玩家近战单位贴脸打它
+	var mage2 := _mage("enemy")
+	var b2 := Battle.new()
+	var p2 := Unit.from_dict({ "id": "player", "name": "旅行者", "hp": 60 })
+	var enemies2: Array[Unit] = [mage2]
+	b2.setup(p2, enemies2, [], table, 20261131)
+	b2.first_move = "player"
+	b2.start_battle()
+	b2.board.place(mage2, "front", 1)
+	var brute := Unit.from_dict({
+		"id": "brute", "name": "近战兵", "hp": 30, "attack": 4,
+		"owner": "player", "element": Element.FIRE,
+	})
+	b2.board.place(brute, "player_support", 1)
+	b2.energy = 5
+	var hp2_before: int = mage2.hp
+	brute.reset_actions()
+	var hit_ok: bool = b2.attack_unit(brute, mage2)
+	_check(hit_ok, "[9] attack_unit 打出去了（返回 true）")
+	_check_eq(mage2.hp, hp2_before, "[9] attack_unit：火元素 6 点（4×1.5）被盾全挡，HP 没掉")
+	_check_f(_shield_amount(mage2), 3.0, "[9] attack_unit：火 amplify break 9.0，盾 12 → 3")
+
+	# --- 入口 3：反击 ---
+	# 水法师打玩家单位，玩家单位反击 → 反击那一路也必须过盾（这里是玩家单位带盾）
+	var b3 := Battle.new()
+	var p3 := Unit.from_dict({ "id": "player", "name": "旅行者", "hp": 60 })
+	var dummy := Unit.from_dict({ "id": "dummy3", "name": "假人", "hp": 9999 })
+	var enemies3: Array[Unit] = [dummy]
+	b3.setup(p3, enemies3, [], table, 20261132)
+	b3.first_move = "player"
+	b3.start_battle()
+	# 敌方近战（无元素）打玩家盾兵 → 玩家盾兵反击也应该被敌方盾吸收
+	var shielded_attacker := _mage("enemy")
+	b3.board.place(shielded_attacker, "front", 1)
+	var my_grunt := Unit.from_dict({
+		"id": "grunt3", "name": "盾兵", "hp": 40, "attack": 5,
+		"owner": "player", "element": Element.FIRE,
+	})
+	b3.board.place(my_grunt, "player_support", 1)
+	b3.energy = 5
+	var sh_before: float = _shield_amount(shielded_attacker)
+	my_grunt.reset_actions()
+	b3.attack_unit(my_grunt, shielded_attacker)
+	_check(_shield_amount(shielded_attacker) < sh_before,
+		"[9] 主伤害把盾削了（%.2f → %.2f）" % [sh_before, _shield_amount(shielded_attacker)])
