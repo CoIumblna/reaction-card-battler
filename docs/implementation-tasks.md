@@ -3,6 +3,8 @@
 > **▶ 现在只看这一节： [§42.16 逐步作业单 · 第 1 步](#s4216-step1) —— 魔物元素盾。**
 > 九步总表与当前进度也在 §42.16 顶部。规格细节：数值 §42.3、结算顺序 §42.4、九步指引 §42.13、
 > 判据 §42.10、踩坑 §42.11、上一轮评审 §42.15。
+> **M3 剩余三块（M3.8a AI 指令卡 / M3.8 平衡 / M3.9 收尾）的作业单已全部写好在 [§43](#s43)。**
+> 现在不用读 §43，做到那一步再回来。
 >
 > **本文件怎么读**（按顺序，读完前一站再往下）：
 >
@@ -10,8 +12,9 @@
 > |---|---|---|
 > | 1 | 开头到 `## 37.` 之前：当前状态 / 进度总览 / 已完成块索引 / **跨块硬规矩 14 条** | 每次开工前 |
 > | 2 | **§42**：当前块全部细节（这是唯一要你现在读的正文） | 现在 |
-> | 3 | §37–§38：M4 总览与通用规矩 | M4 开工时 |
-> | 4 | §43–§44：M3 收尾与 M4 的预留规格 | 到那一步再读 |
+> | 3 | **§43**：M3 收尾三块的全部作业单（含 M3.8a 的三条规格修正、平衡判据改写） | §42 做完后 |
+> | 4 | §37–§38：M4 总览与通用规矩 | M4 开工时 |
+> | 5 | §44：M4 的预留规格 | 到那一步再读 |
 >
 > §39–§41 是刚完成的三个块，只留结论（细节在 git 历史与 `docs/HANDOFF-2026-11-23.md`）。
 > §1–§36 是已完成块，已折叠成索引表。
@@ -26,7 +29,8 @@
 | | |
 |---|---|
 | 主套 | **20 个测试文件 / 560 项全绿**（`run_tests.bat`，PART 1 + PART 1.5 + PART 2） |
-| 红基线 | **`tests/pending/elemental_shield_test.gd`**：全绿时应执行 **51 项**，当前 **14 红**（Godot 口径 `共 22 项检查`、`run_tests` 口径 `23 checks / 14 failed`，两者恒差 1，见 §42.16）—— 这 14 条红就是本块的进度条，见 §42.14 |
+| 红基线 ① | **`tests/pending/elemental_shield_test.gd`**：全绿时应执行 **58 项**，当前 **19 红**（Godot 口径 `共 29 项检查`、`run_tests` 口径 `30 checks / 19 failed`，两者恒差 1，见 §42.16）—— 这 19 条红就是 §42 的进度条，见 §42.14 |
+| 红基线 ② | **`tests/pending/ai_order_test.gd`**：全绿时应执行 **20 项**，当前 **7 红**（`共 14 项检查` / `15 checks / 7 failed`）—— 这 7 条红是 §43.A 的进度条 |
 | 已完成 | M1 · M2 · P1 · P2 · M3.1 · M3.2 · M3.3 · M3.3b · M3.4（前置 + 卡池）· M3.5 · M3.6 · M3.7 |
 | **当前块** | **魔物元素盾（§42）** —— 独立吸收层，不是免疫；被反应按系数削、物理少量削、同属性不削、破盾 3 回合重生 |
 | **现在做** | [**第 1 步：`unit.gd` 数据结构 + 三个谓词**](#s4216-step1)（第 0 步已完成） |
@@ -44,10 +48,10 @@
 | 26b | **M3.4 前置：AI 选目标**（任务卡 §39） | 1 | ★★★ | `ai_guard_test` 14 项 | [x] 499/499，见 §39.9 |
 | 27 | M3.5 卡组构筑（39+1） | 1 | ★★ | `deck_build_test` 13 项 | [x] |
 | 28 | **M3.6 元素 v3 多槽 + 每卡独立 limit**（任务卡 §41） | 4 | ★★★★ | `aura_v3_test` 59 项 | [x] 560/560，见 §41.7 |
-| **28b** | **魔物元素盾（§42）** | 4 | ★★★ | `elemental_shield_test` **51 项**（红基线已就位：`23 checks / 14 failed / 0 script errors`） | **[~] ← 当前块，第 1 步开工（§42.16）** |
+| **28b** | **魔物元素盾（§42）** | 4 | ★★★ | `elemental_shield_test` **58 项**（红基线已就位：`30 checks / 19 failed / 0 script errors`） | **[~] ← 当前块，第 1 步开工（§42.16）** |
 | 29 | M3.7 通用 stat 系统 | 1 | ★★★ | stat_mod 7 + stat_system 18 | [x] |
-| 30 | M3.8a AI 打指令卡（§43.A） | 2 | ★★★ | `tests/pending/ai_order_test.gd` 约 14 项 + 10 seed 对照 | [ ] |
-| 31 | M3.8 平衡（§43.B，前置是先手补偿） | 3 | ★★★ | `docs/balance-report.md` + 胜率 45–55% 且先手两侧达标 | [ ] |
+| 30 | M3.8a AI 打指令卡（§43.A） | 3 | ★★★ | `ai_order_test` **20 项**（红基线已就位：`14 checks / 7 failed`）+ 10 seed 对照 | [ ] |
+| 31 | M3.8 平衡（§43.B，前置是先手补偿） | 4 | ★★★ | `docs/balance-report.md` + §43.B.0 镜像对局结论（先手侧只有 0%/100% 两值） | [ ] |
 | 32 | M3.9 收尾 tag v0.3（§43.C） | 1 | ★ | README + HANDOFF + issue 全关 + tag 已推 | [ ] |
 | 33–45 | **M4.0–M4.9b 十三块**（§37，验收补全见 §44） | 30 | ★–★★★ | 各自 `ui_*_test.gd` + `tools/ui_check.ps1` | [ ] |
 
@@ -1111,7 +1115,7 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 
 ### 42.9 测试计划
 
-**新增 `tests/pending/elemental_shield_test.gd`**（下表「约条数」是初版估算；**实际已写成 51 项 / `EXPECTED_CHECKS := 51`**，2026-12-02 就位，见 §42.14）：
+**新增 `tests/pending/elemental_shield_test.gd`**（下表「约条数」是初版估算；**实际已写成 58 项 / `EXPECTED_CHECKS := 58`**（含第 9 段「三入口接线」7 项），见 §42.14）：
 
 | 段 | 覆盖什么 | 约条数 |
 |---|---|---|
@@ -1123,6 +1127,7 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 | `[6]` 3 回合重生 | 破盾后第 1、2 回合不回、第 3 回合回且 `amount` == 模板值；满盾时不倒计时；**槽满时重生优先** | 5 |
 | `[7]` 挤占规则 | 三槽全 innate 时普通元素挂不上；有普通槽时挤掉最旧**普通**槽、盾不动 | 3 |
 | `[8]` 老契约不破 | 静态免疫（火史莱姆 / 岩傀儡）仍「伤害 0 + 不反应 + 不挂槽」；`is_immune` 语义与 560 基线完全一致 | 2 |
+| `[9]` **三入口接线** | 走 `Battle.play_card` / `Battle.attack_unit` 主伤害 / 反击三条真实路径时盾确实挡住了血；**这一段的 7 项是唯一能防「公式对了但没接线」的**（§42.14 记了它抓出的 bug） | 7 |
 
 **必须同步迁移的既有测试**：`tests/data_test.gd` 的 `_test_enemies()` 断言 `enemies.size() == 3` → **4**；
 补一条「水法师有 innate 水盾、`is_immune(water)` 为假」；`EXPECTED_CHECKS` 按实际数改。
@@ -1134,7 +1139,7 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 | 项 | 期望 |
 |---|---|
 | `tests/pending/elemental_shield_test.gd` | 全绿，`[READY  ]` |
-| 主套 | `run_tests.bat` 全绿，项数 = **560 − 46 + data_test 新数 + 新文件条数**（实测后写进 §42.14） |
+| 主套 | `run_tests.bat` 全绿，**21 文件 / 621 项**（`560` + `data_test` 46→49 的 3 条 + 新文件 58 条） |
 | `validate_data` | PASS，**0 错 0 警**（含新增的 `敌人 N 种 ✓`） |
 | `balance_sim --games 200 --seed 1` | **必须逐位相同**（45.0% / 13.4 / 0%）。`balance_sim` 不读 `enemies.json`，变了就是碰坏了共享路径 |
 | 反假绿 | ①`shield_break_rate` 恒 `0.0` → `[3][4]` 必红；②`absorb_elemental_shield` 原样返回（不吸收）→ `[2]` 必红；③`tick_innate_shield` 恒 `return false` → `[6]` 必红；④同元素 `k` 从 0 改 3.0 → `[5]` 必红 |
@@ -1273,31 +1278,58 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 
 ### 42.14 落地记录
 
-**2026-12-02 红基线就位**（`tests/pending/elemental_shield_test.gd`，commit `27a34f5`）：
+**红基线已就位**（`tests/pending/elemental_shield_test.gd`，最初 51 项 → 补第 9 段接线后 **58 项**）：
 
 | 项 | 值 |
 |---|---|
-| 八段 / 总项数 | 51 项（`EXPECTED_CHECKS := 51`） |
-| 当前状态 | `[PENDING]` 14 红 / 0 SCRIPT ERROR（第 1–7 步都还没做，正常） |
+| 九段 / 总项数 | **58 项**（`EXPECTED_CHECKS := 58`） |
+| 当前状态 | `[PENDING]` **19 红** / 0 SCRIPT ERROR（第 1–7 步都还没做，正常） |
+| Godot 口径 | `共 29 项检查，失败 19 项`（与 `run_tests` 的 `30 checks / 19 failed` 恒差 1，见 §42.16 顶部说明） |
 | 第 0 步核对 | `git diff src/` 为空 —— 上一版「盾 = 免疫变体」的代码已全撤，`immune_source` / `is_static_immune` 在两个文件里都不再出现 |
-| 主套 | 20 file 全绿不变（`tests/pending/` 不进主套） |
+| 主套 | 20 file / 560 项全绿不变（`tests/pending/` 不进主套） |
 
-红基线现在的 14 条红，正好是这七步的验收清单，**一条一条转绿就是进度条**：
+**逐级实测的失败数曲线**（教练在临时 worktree 里按 §42.13 九步做了一遍，数字是实测不是估算）：
+
+| 做完第 N 步 | Godot 输出 | 主套 |
+|---|---|---|
+| 0（HEAD） | `29 项 / 19 红` | 20 文件全绿 |
+| 1 | `30 项 / 15 红` | 全绿 |
+| 2 | `30 项 / 11 红` | 全绿 |
+| 3 | `50 项 / 7 红` | 全绿 |
+| 4 | `50 项 / 7 红`（不动） | 全绿 |
+| 5 | `58 项 / 1 红` | 全绿 |
+| 6 | `58 项 / 0 红` | `data_test` 红 1 条（`敌人数量 期望 3 实际 4`，**故意**） |
+| 7 | `58 项 / 0 红` | 全绿（`data_test` 49 项） |
+
+> 项数在 3、5 两步各跳一次（30→50→58），是 `_require` 门卫转绿后那几段终于能跑到底，**不是新增断言**。只盯失败数。
+
+**红在哪 → 由第几步转绿**（一条一条转绿就是进度条）：
 
 | 红在哪 | 由第几步转绿 |
 |---|---|
 | `enemies.json` 有 4 种敌人（实际 3） | 第 6 步 |
 | `from_dict` 认出了 `innate: true` / `innate_template` 存了模板 | 第 1 步 |
 | `[1]` 没有 `has_innate_shield()` | 第 1 步 |
-| `[2][3][4][5]` 没有 `absorb_elemental_shield()` | 第 3 步（第 5 步接线后才会真正验到三入口） |
-| `[6]` 没有 `tick_innate_shield()` | 第 3 步（方法）+ 第 5 步（挂进 `_settle_status`） |
 | 放弃附着时盾量没动 / 同元素不合并 / 满槽挤普通槽 / 新槽写 `innate:false` | 第 2 步 |
-| 覆盖不完整（22 ≠ 51，因为上面几段提前 return 了） | 全部做完自动消 |
+| `[2][3][4][5]` 没有 `absorb_elemental_shield()` | 第 3 步 |
+| `[6]` 没有 `tick_innate_shield()` | 第 3 步（方法）+ 第 5 步（挂进 `_settle_status`） |
+| `[9]` 三入口没接线（`play_card` / `attack_unit` / 反击） | 第 5 步 |
+| 覆盖不完整（29 ≠ 58，因为上面几段提前 return 了） | 全部做完自动消 |
 
-> 注意 `[2][3][4][5]` 最后两条断言（"盾还在" / "连跑 5 回合仍在"）依赖第 2 步的 `tick_auras` 跳过 innate，
+> `[2][3][4][5]` 最后两条断言（"盾还在" / "连跑 5 回合仍在"）依赖第 2 步的 `tick_auras` 跳过 innate，
 > 只做第 3 步不做第 2 步的话它们会红 —— 这是故意的，别去改测试迁就自己。
 
-（实现并验收后在此继续回填：四组反假绿红了几项、水法师实测数值、最终主套项数。）
+**第 9 段是后补的，补的理由值得记一笔**：初版 51 项只测 `Unit.absorb_elemental_shield()` 的公式本身，
+**没有任何一条走 `Battle.play_card` / `Battle.attack_unit` / 反击**。后果是学员第 5 步（§42.4 三入口接线）
+即使一行不改，测试也全绿 —— 正好漏掉本块最易错的一步。补 `_test_battle_wiring()`（+7 项）后，
+只接 `play_card` 一个入口时立刻报 `attack_unit：HP 一点没掉（期望 30，实际 21）`、`盾 12 → 3（实际 11.0）`。
+**教练侧写测试的价值就在这：不是测公式，是测这个 bug 存不存在。**
+
+> 补这一段时还踩了一个坑，写下来防你再踩：`play_card` 走 `Damage.compute`，火打水是 **amplify ×1.5**，
+> 所以 `power: 6` 的火球实际造成 **9** 点伤害，不在 §42.3 契约（6 点）里。测试里要写 `power: 4`（4×1.5 = 6）。
+> §42.3 的「6 点伤害 → 盾 12→3」只适用于**直接调 `absorb_elemental_shield(6, ...)`** 的场景。
+
+（实现并验收后在此继续回填：四组反假绿红了几项、水法师实测数值、最终主套项数 621。）
 
 ### 42.15 第一轮评审（2026-11-27，学员 WIP，按旧规格写的）
 
@@ -1350,17 +1382,20 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 
 #### 进度
 
-| 步 | 内容 | 状态 | 验收（该步转绿） |
-|---|---|---|---|
-| 0 | 清掉上一版「盾 = 免疫变体」的代码 | ✅ 教练已做 | — |
-| **1** | [`unit.gd` 数据结构 + 三个谓词](#s4216-step1) | **← 做这步** | [1] 3 条 |
-| 2 | [`unit.gd` 三个改旧方法](#s4216-step2) | ⬜ | [7] 4 条 |
-| 3 | [`unit.gd` 算法核心](#s4216-step3) | ⬜ | [2][3][4][5] |
-| 4 | [`damage.gd` 加 `reaction_type`](#s4216-step4) | ⬜ | — |
-| 5 | [`battle.gd` 接线 + 重生挂点](#s4216-step5) | ⬜ | [6] |
-| 6 | [`enemies.json` + `validate_data`](#s4216-step6) | ⬜ | 「4 种敌人」 |
-| 7 | [`data_test.gd` 迁移](#s4216-step7) | ⬜ | — |
-| 8 | [启用测试](#s4216-step8) | ⬜ | 「覆盖不完整」 |
+| 步 | 内容 | 状态 | 该步做完后 `elemental_shield_test` | 主套 |
+|---|---|---|---|---|
+| 0 | 清掉上一版「盾 = 免疫变体」的代码 | ✅ 教练已做 | `29 项 / 19 红` | 20 文件全绿 |
+| **1** | [`unit.gd` 数据结构 + 三个谓词](#s4216-step1) | **← 做这步** | **`30 / 15`** | 全绿 |
+| 2 | [`unit.gd` 三个改旧方法](#s4216-step2) | ⬜ | `30 / 11` | 全绿 |
+| 3 | [`unit.gd` 算法核心](#s4216-step3) | ⬜ | `50 / 7` | 全绿 |
+| 4 | [`damage.gd` 加 `reaction_type`](#s4216-step4) | ⬜ | `50 / 7`（不动） | 全绿 |
+| 5 | [`battle.gd` 接线 + 重生挂点](#s4216-step5) | ⬜ | `58 / 1` | 全绿 |
+| 6 | [`enemies.json` + `validate_data`](#s4216-step6) | ⬜ | **`58 / 0` 全绿** | `data_test` 红 1 条（**故意**） |
+| 7 | [`data_test.gd` 迁移](#s4216-step7) | ⬜ | `58 / 0` | 全绿（`data_test` 49 项） |
+| 8 | [启用测试 + 反假绿](#s4216-step8) | ⬜ | 已并入主套 | **21 文件 / 621 项** |
+
+> 上表「N / M」= Godot 打印的 `共 N 项检查，失败 M 项`。**项数会跳（30→50→58）别慌，只盯失败数**：`19 → 15 → 11 → 7 → 7 → 1 → 0 → 0`。项数跳的两次分别是：第 3 步 [2][3][4][5] 终于能跑到底、第 5 步 [6][9] 终于能跑到底（之前 `_require` 门卫一红就 `return`，每段只记 1 条）。
+> 第 6 步主套必红一条 `data_test 敌人数量（期望 3，实际 4）` 是设计好的，第 7 步修 —— 别因此回退 `enemies.json`。
 
 第 0 步结论：`git diff src/` 为空，`immune_source` / `is_static_immune` / `SHIELD_RESET` 一处不剩。地基干净。
 
@@ -1445,131 +1480,537 @@ $env:NO_PAUSE=1; cmd /c run_tests.bat
 ---
 
 <a id="s4216-step2"></a>
-#### 第 2 步 · `unit.gd` 三个改旧方法（待下发）
+#### 第 2 步 · `unit.gd` 改三个旧方法
 
-<a id="s4216-step3"></a>
-#### 第 3 步 · `unit.gd` 算法核心（待下发）
+**仍然只改 `src/core/unit.gd`。** 三个方法都在 `from_dict` 之后到文件末尾之间的老代码里。
 
-<a id="s4216-step4"></a>
-#### 第 4 步 · `damage.gd`（待下发）
+**① `add_or_refresh_aura()`（现 L127–L141）—— 三处改动**
 
-<a id="s4216-step5"></a>
-#### 第 5 步 · `battle.gd`（待下发）
+| 改哪里 | 现在 | 改成 |
+|---|---|---|
+| 同元素合并 | `if not cur.is_empty():` | `if not cur.is_empty() and not bool(cur.get("innate", false)):` |
+| 满槽挤占 | `if auras.size() >= MAX_AURAS: auras.pop_front()` | 先找**第一个 `innate == false`** 的下标；找不到就 `return`（放弃附着） |
+| 新槽字典 | 只有 3 个键 | 加第 4 个键 `"innate": false` |
 
-<a id="s4216-step6"></a>
-#### 第 6 步 · 数据与校验器（待下发）
+> 为什么「同元素合并」也要加条件：不加上，命中 innate 槽时会走「数量相加封顶 2.0」那条路，盾从 12.0 被压成 2.0 —— 第 3 步的 `absorb_elemental_shield` 就永远读不到真实盾量。这就是原来 [7] 段四条红里最隐蔽的一条。
 
-<a id="s4216-step7"></a>
-#### 第 7 步 · `data_test.gd` 迁移（待下发）
+**② `tick_auras()`（现 L154–L163）—— 循环体第一行加 `continue`**
 
-<a id="s4216-step8"></a>
-#### 第 8 步 · 启用测试（待下发）
+```gdscript
+for i in range(auras.size() - 1, -1, -1):
+    var a: Dictionary = auras[i]
+    if bool(a.get("innate", false)):
+        continue          # ← 只有这一行是新增的
+    a["duration"] = int(a.get("duration", 0)) - 1
+```
+
+`duration` 写 0 的槽本来第一回合就会被移掉；`continue` 才是「盾不过期」的唯一正确写法。**不要写 `break`** —— 倒序遍历下 `break` 会让排在盾前面的普通槽永远不结算。
+
+**③ `describe_auras()`（现 L167–L177）—— 分两路格式化**
+
+| 槽类型 | 格式 | 例 |
+|---|---|---|
+| innate | `"%s%.2fU(盾)"` | `水12.00U(盾)` |
+| 普通（保持原样） | `"%s%dU(%d)"` | `火1U(2)` |
+
+普通槽那一路**一个字符都不要动** —— `aura_v3_test` 第 [10] 段 6 条断言直接比字符串。
+
+**验收**
+
+```powershell
+& $g --headless --path . --script res://tests/pending/elemental_shield_test.gd
+$env:NO_PAUSE=1; cmd /c run_tests.bat
+```
+
+| | 第 1 步后 | 第 2 步后 |
+|---|---|---|
+| Godot `共 N 项检查，失败 M 项` | `30 / 15` | `30 / 11` |
+| 主套 | 20 文件全绿 | **20 文件全绿（项数不变）** |
+
+转绿 4 条（这 4 条的原文顺序）：
+`放弃附着时盾量一点没动（水盾仍是 5.00）`、`同元素命中 innate 槽不走量相加，盾量仍是 8.00`、`满槽新挂雷：挤掉最旧的普通槽（火）`、`新加的普通槽显式写了 innate = false`
+
+**自查**：`git diff src/` 仍然只有 `unit.gd`；`is_immune` / `take_damage` 一行没动；`describe_auras` 的普通槽分支与改前逐字节相同。
+
+**对答案**
+
+| 判断点 | 参考做法 |
+|---|---|
+| 满槽怎么找「最旧的非 innate 槽」 | `for i in range(auras.size()): if not bool(auras[i].get("innate", false)): victim = i; break`，`victim == -1` 就 `return` |
+| 放弃附着要不要日志 | 第 2 步的 `unit.gd` 里不打日志（`Unit` 没有 `_log`）；日志留给第 5 步在 `battle.gd` 打 |
+| `tick_auras` 的返回值要不要包含 innate | 不要，`continue` 跳过 = 永远不会进 `expired` |
 
 ---
 
-## 43. M3 后续块细化：M3.8a / M3.8 / M3.9 · 2026-11-27
+<a id="s4216-step3"></a>
+#### 第 3 步 · `unit.gd` 算法核心（本块最重要的一步）
 
-> 本节是 M3 收尾三块的**唯一文档**。§29 M3 索引里那三行是粗粒度的，以本节为准。
-> 老规矩：思路与判据全给，函数体学员自己写（m00629）；代码学员写、测试/文档/工具教练写（§2）。
+**仍然只改 `src/core/unit.gd`。** 在 `get_innate_shield()` 之后、`tick_auras()` 之前插两个新方法。
+
+**① `shield_break_rate(element_id: String, reaction_type: String) -> float`**
+
+判定顺序**不能反**，照这张表从上往下返回：
+
+| 顺序 | 条件 | 返回 |
+|---|---|---|
+| 1 | `element_id == Element.NONE` | `0.25` |
+| 2 | `reaction_type == ""` | `0.0` |
+| 3 | `reaction_type == "coexist"` | `0.5` |
+| 4 | `"amplify"` | `3.0` |
+| 5 | `"transformative"` | `2.0` |
+| 6 | `"crystallize"` | `1.5` |
+| 7 | 其它 | `0.0` |
+
+> 第 3 条必须在第 4–5 条**之前**：感电 / 冻结在 `reactions.json` 里 `type` 就是 `transformative`，但 `consume == 0.0`，第 4 步会把它标成 `"coexist"`。谁先判谁说了算 —— 顺序反了，克制关系直接倒过来（盾对感电的抗性从 0.5 变 2.0，反而更脆）。
+
+**② `absorb_elemental_shield(damage: int, element_id: String, reaction_type: String) -> Dictionary`**
+
+返回键固定五个：`{ "absorbed": int, "hp_damage": int, "break_u": float, "broken": bool, "shield_element": String }`
+
+五步：
+
+1. 找**第一个** `innate == true` 的槽下标 `idx`；没有 → 原样返回 `absorbed = 0, hp_damage = damage, break_u = 0.0, broken = false, shield_element = ""`
+2. `absorbed = mini(damage, int(ceil(amount * SHIELD_HP_PER_U)))` —— 12U 的水盾吸收上限是 24 点
+3. `break_u = snappedf((float(absorbed) / SHIELD_HP_PER_U) * shield_break_rate(element_id, reaction_type), 0.01)`
+4. `left = snappedf(amount - break_u, 0.01)`；`left <= 0.0` → `auras.remove_at(idx)` + `innate_timer = INNATE_REGEN_TURNS` + `broken = true`；否则 `slot["amount"] = left`
+5. `hp_damage = damage - absorbed`
+
+**§42.3 的契约数字**（测试逐位比，必须一模一样；水法师 = 12U 水盾，吸收上限 24）
+
+| 来的是什么 | absorbed | break_u | 盾 12.00 → |
+|---|---|---|---|
+| 火 + amplify | 6 | 9.0 | **3.00** |
+| 雷 + coexist | 6 | 1.50 | 10.50 |
+| 物理（`none`） | 6 | 0.75 | 11.25 |
+| 水 + 同元素（`""`） | 6 | 0.0 | 12.00 |
+| 冰 + transformative | 6 | 6.0 | 6.00 |
+| 岩 + crystallize | 6 | 4.5 | 7.50 |
+
+**验收**
+
+| | 第 2 步后 | 第 3 步后 |
+|---|---|---|
+| Godot | `30 / 11` | **`50 / 7`** |
+| 主套 | 全绿 | 全绿 |
+
+> 检查项从 30 跳到 50 是因为 [2][3][4][5] 四段终于能跑到底了（之前 `_require` 门卫一红就 `return`，每段只记 1 条）。**别被项数变化吓到，只盯失败数：11 → 7。**
+
+转绿：[2] 全挡 2 条 + [3] 反应削盾 3 条 + [4] 系数差异 5 条 + [5] 同属性打不破 3 条，共 13 条红消失。
+剩下的 7 条是什么：`enemies.json 有 4 种敌人`、`[6] 还没有 tick_innate_shield()`、`[9]` 四条（三入口没接线）、`覆盖不完整`。
+
+**自查（六条，逐条念一遍）**
+1. `is_immune` / `take_damage` / `immunities` 一行没动
+2. `shield_break_rate` 里 `element_id == Element.NONE` 在最前，`reaction_type == ""` 第二，`coexist` 第三
+3. 盾量存的是 **U 不是 HP**（12.0 不是 24.0）；`SHIELD_HP_PER_U` 只在第 2、3 步乘除时出现
+4. 所有写入 `amount` 的地方都过 `snappedf(..., 0.01)`
+5. 破盾时 `innate_timer` 复位成 `INNATE_REGEN_TURNS`（不是 0）
+6. 没有 innate 槽时返回的 `hp_damage` 等于**入参** `damage`，不是 0
+
+**对答案**
+
+| 判断点 | 参考做法 |
+|---|---|
+| `absorbed` 为什么用 `ceil` | 盾量是 U（半格），`ceil(amount * 2.0)` 保证「0.5U 也能挡 1 点」；用 `int()` 会让 0.5U 的残盾挡 0 点 |
+| `break_u` 为什么先除后乘 | 顺序算式是 `(吸收的 HP / 每 U 的 HP) * 系数`，不是 `吸收 * 系数 / 2` —— 数值上等价但 `snappedf` 位置不同会差 0.01 |
+| `broken` 判定用 `left <= 0.0` 还是 `< 0.0` | `<=`。正好扣到 0 也算破（否则留下 0.00 的僵尸槽，`has_innate_shield` 永远为真、永远不重生） |
+
+---
+
+<a id="s4216-step4"></a>
+#### 第 4 步 · `src/core/damage.gd` 加 `reaction_type`
+
+**只改 `src/core/damage.gd` 一个文件**，三处，一行业务逻辑都不变 —— 这一步只是把「这是什么反应」这个信息从 `compute()` 里带出来。
+
+| 改哪里 | 现在 | 改成 |
+|---|---|---|
+| `compute()` 开头（现 L45 前） | 直接 `if target.is_immune(...)` | 先声明 `var reaction_type: String = ""` |
+| `else:` 分支末尾（现 L57 后） | 直接 `return {` | `if consume == 0.0: reaction_type = "coexist"` / `else: reaction_type = str(act.get("type", ""))` |
+| 返回字典（现 L60–L67） | 七个键 | 加第八个 `"reaction_type": reaction_type` |
+
+**免疫分支要不要写 reaction_type**：不写，默认 `""` 就是对的 —— 免疫时根本不进元素盾吸收（第 5 步的入口会判 `immune` 跳过）。
+
+**验收**
+
+| | 第 3 步后 | 第 4 步后 |
+|---|---|---|
+| elemental_shield | `50 / 7` | `50 / 7`（**失败数不动，这一步是给第 5 步铺路**） |
+| `damage_test` | 23/0 | **23/0（一条不许红，D5 免疫四项尤其）** |
+| 主套 | 全绿 | 全绿 |
+
+**自查**
+1. `immune` 为真时返回的字典仍然有 `"reaction_type": ""`
+2. `consume == 0.0` 的判断在取 `act.get("type")` **之前**
+3. 返回字典的八个键，键名一个都不能拼错（第 5 步 `hit.get("reaction_type", "")` 拼错就是静默拿空串 → 所有反应都按「没反应」算 0.0 削盾）
+
+**对答案**：`reaction_type` 存的值就是 `reactions.json` 里 `type` 字段的原值（`amplify` / `transformative` / `crystallize`），`coexist` 是**代码里造的**、JSON 里没有这个词。别去 `reactions.json` 里找 `coexist`。
+
+---
+
+<a id="s4216-step5"></a>
+#### 第 5 步 · `src/core/battle.gd` 接线 + 重生挂点（改动面最大的一步）
+
+**只改 `src/core/battle.gd`**，五处。改之前先把 §42.4 的结算顺序背下来：
+
+```
+Damage.compute（免疫短路，零改动）
+  → Battle.compute_damage（扣防御）
+  → 元素盾吸收   ← 新增，把 d["damage"] 换成 hp_damage
+  → Unit.take_damage（先扣 Unit.shield 再扣 hp，不动）
+  → _apply_aura（命中 innate 槽时不许扣 consume）
+```
+
+**① 新增两个私有方法**（放在 `compute_damage()` 之前）
+
+| 签名 | 作用 |
+|---|---|
+| `_absorb_by_shield(target: Unit, damage: int, element: String, reaction_type: String) -> int` | 调 `target.absorb_elemental_shield()`；`absorbed <= 0` 就原样返回 `damage`；否则打一条日志并返回 `hp_damage` |
+| `_shield_left(target: Unit) -> float` | 给日志用的「盾量还剩多少」，读 `active_innate_shields()` 第一项的 `amount`，空数组返回 `0.0` |
+
+日志格式（`[9]` 段不校验日志，但你自己看日志时靠它判断有没有接线）：
+`"%s的%s盾吸收%d点（盾量→%s）"`，盾量那一位 `"破"` 或 `"%.2f"`。
+
+**② 三个伤害入口全走它**（一个都不能漏，`[9]` 就是专门测这个的）
+
+| 入口 | 位置 | 改法 |
+|---|---|---|
+| `play_card` 的 `"damage"` 分支 | 现 L239–L247 | `var real_dmg: int = int(hit["damage"])`；`if not hit.get("immune", false): real_dmg = _absorb_by_shield(target, real_dmg, card.element, str(hit.get("reaction_type", "")))`；`target.take_damage(real_dmg)` |
+| `attack_unit` 主伤害 | 现 L365–L370 | 同上，元素用 `attacker.element` |
+| `attack_unit` 反击 | 现 L374–L379 | 同上，元素用 `target.element`、被吸收方是 `attacker` |
+
+**③ `_apply_aura()` 的 innate 例外**（现 L299–L326，`var consume := ...` 那一段）
+
+```gdscript
+if bool(target.auras[idx].get("innate", false)):
+    idx = -1
+    residual = amount
+else:
+    var consume := float(act.get("consume", 0.0))
+    ...（原有逻辑，一字不改）
+```
+
+> 不加这一段会怎样（实测过）：盾被 [9] 打到 3.00 之后，`_apply_aura` 按「火 + 水」找到那个 innate 槽、扣 `consume 1.0`，把盾槽整个删掉 → `get_innate_shield` 返回 `{}` → 盾量变 `nan`。**这是 [9] 最后 2 条红的唯一原因。**
+
+**④ `_settle_status()` 挂重生**（现 L468–L493，`if u.is_alive():` 那一段，`tick_auras` 之后）
+
+```gdscript
+if u.is_alive():
+    var expired := u.tick_auras()
+    for el in expired:
+        _log("%s的%s附着结束" % [u.display_name, Element.display_name(el)])
+    if u.tick_innate_shield():            # ← 新增这三行
+        _log("%s的元素盾重生" % u.display_name)
+```
+
+顺序：dot 掉血 → 死亡移除 → disable → `tick_buffs()` → `tick_auras()` → **`tick_innate_shield()`**。
+
+**⑤ 新增 `tick_innate_shield()`** —— 注意这一步在 `unit.gd` 里，不在 `battle.gd`（并列出来是因为它跟 ④ 是一对）
+
+| 情况 | 行为 |
+|---|---|
+| `innate_template` 为空 | `return false` |
+| 模板第一面的元素 `has_innate_shield()` 为真（= 满盾在世） | `innate_timer = INNATE_REGEN_TURNS`，`return false`（**满盾不倒计时**） |
+| 否则 `innate_timer -= 1`，还 `> 0` | `return false` |
+| 归零 | 按模板逐项补槽（`duplicate()` 进 `auras`，`duration` 0、`innate` true）；槽满时**只挤最旧的非 innate 槽**（找不到就放弃）；`innate_timer` 复位；`return true` |
+
+**验收**
+
+| | 第 4 步后 | 第 5 步后 |
+|---|---|---|
+| elemental_shield | `50 / 7` | **`58 / 1`** |
+| 项数 | 50 | **58**（[6] 和 [9] 终于跑到底） |
+| 主套 | 全绿 | **全绿**（`battle_m2` 63 项是行为契约，一条不许红） |
+
+只剩 1 条红：`enemies.json 有 4 种敌人（期望 4，实际 3）` —— 第 6 步的事。
+
+**自查（这一步最容易被自己骗，逐条跑）**
+1. 三个入口**都**接了，不是只接 `play_card`（只接一个的话 `[9]` 会精准报 `attack_unit：HP 一点没掉（期望 30，实际 21）`）
+2. `_apply_aura` 的 innate 分支写的是 `residual = amount`（不是 `amount - consume`）
+3. 重生挂在 `tick_auras()` **之后**，不是之前
+4. `tick_innate_shield` 在**满盾时也把 timer 复位**（否则破盾前的倒计时会残留）
+5. 免疫的伤害**不进** `_absorb_by_shield`（`if not hit.get("immune", false)` 这层门卫在）
+
+**对答案**
+
+| 判断点 | 参考做法 |
+|---|---|
+| 三个入口怎么少写重复 | 抽 `_absorb_by_shield` 一个私有方法，三个入口各两行调用；别在三处各写一遍 absorb 逻辑 |
+| 反击的 `reaction_type` 从哪来 | `hurt` 词典里（`compute_damage` 的返回值透传 `Damage.compute` 的字典），和主伤害同一个来源 |
+| `tick_innate_shield` 放 `unit.gd` 还是 `battle.gd` | `unit.gd` —— 它只碰 `auras` / `innate_template` / `innate_timer`，不需要 `Board` 或 `_log`；`battle.gd` 只负责调它 + 打日志 |
+
+---
+
+<a id="s4216-step6"></a>
+#### 第 6 步 · `data/tables/enemies.json` + `tools/validate_data.gd`
+
+这一步是你**唯一要改 `data/` 和 `tools/` 的地方**（平时这两个目录归教练，本块例外，因为数据是元素盾机制的载体）。
+
+**① `enemies.json` 加一个敌人**（现有三个 slime / fire_slime / golem 的 `immunities` 一个字符都不动）
+
+```json
+{
+  "id": "hydro_mage", "name": "水法师", "hp": 30, "attack": 5,
+  "immunities": [],
+  "auras": [{"element": "water", "amount": 12.0, "duration": 0, "innate": true}]
+}
+```
+
+同时把文件顶部的 `_note` 补一句：`auras` 里 `innate: true` 的槽 = 元素盾（吸收伤害、由反应按系数削、破盾 3 回合重生）。
+
+> **`enemies.json` 这个文件本身带 UTF-8 BOM**，用编辑器改没关系，但如果用脚本写，读要 `utf-8-sig`、写回要保留 BOM，否则 git diff 里会多出一整行的「首字节变了」。
+
+**② `validate_data.gd` 加 `_check_enemies(element_ids)`**
+
+插在 `_check_cards(...)` 与 `_check_decks(...)` 之间（现 L49–L50 之间），并在 `_initialize` 里把 enemies 读出来传给 `_check_statuses` 那一片。
+
+| 级别 | 检查项 |
+|---|---|
+| error | enemies 是数组、每项是字典；`id` 非空且不重复；`name` 非空；`hp` 是整数且 > 0；`attack` 是整数且 >= 0；`immunities` 是数组且每个元素 id 合法；`auras` 是数组、每项是字典、`element` 合法、`amount` 是数字且 `0 < amount <= 20.0`、`innate` 是 bool |
+| warning | `innate == true` 但 `duration != 0`；同一元素既在 `immunities` 又在 innate 盾里（自相矛盾：一个说永久免疫、一个说可被削） |
+
+末尾打一行 `[info] 敌人 N 种 ✓`。
+
+**验收**
+
+| | 第 5 步后 | 第 6 步后 |
+|---|---|---|
+| elemental_shield | `58 / 1` | **`58 / 0` 全绿** |
+| 主套 | 20 文件全绿 | **`data_test` 变红**：`共 46 项检查，失败 1 项`，红的是 `敌人数量（期望 3，实际 4）` |
+| `validate_data` | 0 错 0 警 | **0 错 0 警**，且输出里有 `敌人 4 种` |
+
+> **主套这一步必红一条，是设计好的**，第 7 步修。别因为「主套红了」就回退 `enemies.json` —— 那会让 `[1]` 段那条 `enemies.json 有 4 种敌人` 永远红。
+
+**自查**
+1. 三个老敌人的 `immunities` 没动（`fire_slime` 仍 `["fire"]`、`golem` 仍 `["geo"]`）
+2. 水法师 `immunities` 是 **空数组**，不是 `["water"]` —— 它是元素盾不是免疫，这是本块立身之本
+3. `amount` 是 `12.0`（float），`duration` 是 `0`（int），`innate` 是 `true`（bool），三个类型对
+4. `validate_data` 跑出来 0 错 **0 警**（有 warning 说明你把 `duration` 写成别的了）
+
+**对答案**：`_check_enemies` 的上界用 `MAX_INNATE_AMOUNT` 还是写死 `20.0`？写死 `20.0` —— `validate_data.gd` 是独立脚本，不 `preload` core 的类，引用 `Unit.MAX_INNATE_AMOUNT` 需要先有实例，不值得。
+
+---
+
+<a id="s4216-step7"></a>
+#### 第 7 步 · `tests/data_test.gd` 迁移
+
+**只改 `tests/data_test.gd`**，两处：
+
+| 改哪里 | 现在 | 改成 |
+|---|---|---|
+| L112 | `_check_eq(enemies.size(), 3, "敌人数量")` | `_check_eq(enemies.size(), 4, "敌人数量")` |
+| L126 之后 | 无 | 追加 3 条水法师断言（见下） |
+
+```gdscript
+var mage: Unit = null
+for e in enemies:
+    if e.id == "hydro_mage":
+        mage = e
+_check(mage != null, "找到了水法师 hydro_mage")
+if mage != null:
+    _check(mage.has_innate_shield(Element.WATER) == true, "水法师有 12U 水盾（has_innate_shield(water)）")
+    _check(mage.is_immune(Element.WATER) == false, "水法师不是静态免疫水（is_immune(water) 为假）")
+```
+
+同时把文件头的 `const EXPECTED_CHECKS := 46` 改成 **`49`**。
+
+**验收**
+
+| | 第 6 步后 | 第 7 步后 |
+|---|---|---|
+| `data_test` | `46 / 1` | **`49 / 0`** |
+| 主套 | 20 文件、`data_test` 红 | **20 文件全绿** |
+
+**自查**：`EXPECTED_CHECKS` 改了没有（不改的话最后一条「覆盖不完整」会红，而且看上去像是别的地方坏了）；`has_innate_shield` 在第 7 步时已经存在（第 1 步就写了），所以这里**可以直接裸调**，不需要 `has_method` 门卫。
+
+---
+
+<a id="s4216-step8"></a>
+#### 第 8 步 · 启用测试 + 反假绿
+
+到这里 `tests/pending/elemental_shield_test.gd` 应该 `58 / 0` 全绿，`run_tests.bat` 的 PART 1.5 会打一行 `[READY  ]`。
+
+**① 启用**（`tests/pending/` 不在 `.gitignore` 里，是未跟踪目录，所以 `git mv` 会报 `not under version control`）
+
+```powershell
+Move-Item tests\pending\elemental_shield_test.gd tests\elemental_shield_test.gd
+Move-Item tests\pending\elemental_shield_test.gd.uid tests\elemental_shield_test.gd.uid
+git add tests\elemental_shield_test.gd tests\elemental_shield_test.gd.uid
+```
+
+**② 全量验收（四件套，逐条都要数字）**
+
+| 项 | 命令 | 判据 |
+|---|---|---|
+| 主套 | `$env:NO_PAUSE=1; cmd /c run_tests.bat` | **21 文件 / 621 项全绿**，PART 2 `[详细自检] PASS`（工作区干净时 14 项） |
+| 数据 | `validate_data.gd` | `共 0 条错误、0 条警告` + `PASS` + `敌人 4 种` |
+| 平衡 | `balance_sim --games 200 --seed 1` | **逐位不变**：`WIN 90 / LOSE 110`、`45.0%`、`13.4 回合`（它不读 `enemies.json`，变了就是误伤） |
+| 项数账 | — | `560 + 3 + 58 = 621`（data_test 46→49 加 3 条，新文件 58 条），写进提交信息 |
+
+**③ 四组反假绿**（每组跑完必须 `git checkout -- src/` 还原）
+
+| 探针 | 怎么改 | 必须变红的条目 |
+|---|---|---|
+| ① | `shield_break_rate` 恒定 `return 0.0` | [3][4][5] 至少 5 条 |
+| ② | `absorb_elemental_shield` 开头就 `return {"absorbed": 0, "hp_damage": damage, ...}` | [2] 全挡 3 条 |
+| ③ | `tick_innate_shield` 恒定 `return false` | [6] 重生 5 条 |
+| ④ | 同元素（`reaction_type == ""`）的系数从 `0.0` 改 `3.0` | [5] 至少 2 条 |
+
+> 第 ② 组探针最值得跑：它是唯一能证明「三入口确实走了同一个 `_absorb_by_shield`」的。如果改完 `absorb_elemental_shield` 直接返回、而 [2] 段仍然绿，说明 `[2]` 绕过了 `absorb_elemental_shield` 自己算的 —— 那这个测试就是假绿。
+
+**④ 文档回填**：把本节 8 个勾打上，§42.14 的实测记录表补最后一列（实际失败数：`19 → 15 → 11 → 7 → 7 → 1 → 0 → 0`），提交三笔：
+`feat(m36b): unit.gd 元素盾数据结构与算法`、`feat(m36b): battle 三入口接线 + 3 回合重生`、`test(m36b): 启用 elemental_shield_test（58 项）`
+
+---
+
+<a id="s43"></a>
+## 43. M3 后续三块：M3.8a / M3.8 / M3.9 · 全部作业单 · 2026-11-27
+
+> 本节是 M3 收尾三块的**唯一文档**。三块的测试与工具**教练已全部写好**，你只写 `src/core/battle.gd`（以及 §43.B 的 `data/tables/cards.json` 数值）与 `docs/balance-report.md`。
+> 老规矩：思路与判据全给，函数体自己写；`src/` 不派子 agent；给签名不给成品。
 
 ### 43.A M3.8a AI 打指令卡（issue #4）
 
-#### 43.A.0 现状与目标
+#### 43.A.0 现状
 
-现状 `_ai()`（`src/core/battle.gd:140`）：出兵 → 前压 → 攻击，**手牌里的指令卡一张都不打**。
-目标：AI 在能量允许时打出有正收益的指令卡，顺序 = 出兵**前**评估（先加强再上兵）。
+`_ai()`（`src/core/battle.gd:140`）现在是三步：出兵 → 前压 → 攻击，**手牌里的指令卡一张都不打**。整副牌 39 张里有 **23 张是指令卡**（`player_deck.json` / `enemy_deck.json` 实测，全卡池 68 张里 28 张），AI 全烂在手里。
 
-#### 43.A.1 设计决策（已定）
+目标：AI 在能量允许时打出有正收益的指令卡，位置在出兵**之前**（先加强场面再上兵）。
 
-1. **打指令卡是「出兵前」的一步**：AI 每回合的出牌顺序 = ①指令卡（可多张，能量内）→ ②出兵 → ③前压 → ④攻击。
-   理由：指令卡的收益（直伤/护盾/治疗）不占场面格子，先打能让后上的兵踩着更好的局面。
-2. **评估函数 `score_order(card, target) -> int`**：≥ 阈值才打。初版阈值定 `1`（≥1 分就打），理由：
-   AI 双方同副牌（§40.4），打牌只影响本回合交换，阈值高了 AI 永远不打、阈值低了乱打；
-   平衡留给 M3.8 调，这里只保证「能打、有理由地打」。
-3. **目标选择**：damage 卡选「能击杀的最便宜目标，否则血最少的目标」；heal / shield 卡选「自己血最少的非 HQ 单位，没有则跳过」；没目标 = 不打，**不许硬找**（坑 8 同源）。
-4. **每张牌每回合至多打一次**；打完重算能量与手牌。**禁止 `while` 原地重试**（§39.5 坑 8 的教训）。
+#### 43.A.1 设计决策（已定，别再改）
 
-#### 43.A.2 要改哪里
-
-| 位置 | 改什么 |
-|---|---|
-| `src/core/battle.gd` `_ai()` | 开头加一段「打指令卡」：遍历手牌（复制一份再遍历，打牌会改手牌），`kind == "order"`（`type == "order"`）的卡走 `score_order` 评估，达标则 `play_card(card, target)` 并记账 |
-| `src/core/battle.gd` 新增 `_score_order(card: Card, target: Unit) -> int` | damage = 预期伤害（`compute_damage(power, element, target)` 的 damage）×（能击杀 ×2）− 浪费量；heal/shield = `min(power, 缺口) `；返回 ≤0 表示不该打 |
-| `src/core/battle.gd` 新增 `_pick_order_target(card: Card) -> Unit` | 按上面 43.A.1-3 的规则选目标，返回 null = 不打 |
-
-**不改**：`_ai_attack_targets` / `_ai_attack`（你的 M3.4 成果，M3.8a 与它正交）、`run_auto`、玩家侧一切。
-
-#### 43.A.3 验收：`tests/pending/ai_order_test.gd`（约 14 项）
-
-| 段 | 断言 | 条数 |
+| # | 决策 | 理由 |
 |---|---|---|
-| [1] 能打 | 玩家 HQ 24 血、手上有 fire_bolt：AI 回合结束后该卡离手、HQ 掉血 ≥5 | 3 |
-| [2] 评估 | `_score_order`：打 5 血目标返回 >0；打 1 血目标（过量 4）返回 < 打 5 血的；对满血 shield 卡在没人缺盾时返回 ≤0 | 4 |
-| [3] 选目标 | 两目标一 8 血一 2 血 → 选 2 血（能击杀优先）；没有合法目标 → 不打、不报错、回合正常结束 | 3 |
-| [4] 经济 | 能量 1、手卡 cost 2 → 不打；连打两张后能量正确扣减 | 2 |
-| [5] 回归 | `run_auto` 10 个固定 seed，**只记录数字**（AI 行为变了，胜率/回合数**允许**变，但必须是同一个新值；M3.8 再要求它稳定） | 2 |
+| 1 | 顺序 = ①指令卡（可多张）→ ②出兵 → ③前压 → ④攻击 | 指令卡不占场面格子，先打能让后上的兵踩着更好的局面 |
+| 2 | 阈值：`score >= 1` 才打 | 阈值高 AI 永远不打、阈值低乱打；平衡留给 §43.B |
+| 3 | damage 卡：能击杀的最便宜目标 → 否则血最少的目标；**场上一个可打目标都没有时，打敌方 HQ** | 不打 HQ 的话 AI 手里永远有火球打不出去（`[1]` 段就是测这个） |
+| 4 | heal / shield 卡：己方血最少的**非 HQ** 单位；没有则跳过 | HQ 吃 heal 没意义（`operation_cost` 无意义） |
+| 5 | 每张牌每回合至多打一次，**禁止 `while` 原地重试** | §39.5 坑 8 的教训 |
+| 6 | 打完每张牌立刻 `is_over()` 检查 | 直伤可能直接点死玩家 HQ |
 
-#### 43.A.4 验收脚本（教练侧已写好，跑法见 §43.C）
+#### 43.A.2 三个必须先知道的规格修正（实测踩出来的，原 §43.A 写错了）
 
-`tools/ai_order_report.ps1`：跑 `ai_order_test` + 10 seed 对照表 + 主套，输出「AI 打了几张指令卡 / 平均每回合几张」。
-**判据**：主套全绿（battle_m2 的 63 项是行为契约，一张不许红）；10 seed 的 turn 数与改动前**允许漂移但必须可复现**（同 seed 两次跑结果逐位一致）。
+**修正 1：`play_card()` 写死了玩家侧，AI 敌方侧不能复用它。**
 
-#### 43.A.5 坑
+`src/core/battle.gd:226` 的 `play_card(card, target)` 内部第 230 行 `return _deploy_unit(card,"player")`、第 256–257 行 `energy -= card.cost` / `hand.erase(card)` —— 全是玩家侧的裸字段。而按 owner 分流的私有方法**早就存在**：`_energy_of(owner)`(416) / `_hand_of(owner)`(431) / `_discard_of(owner)`(435) / `_spend(owner,n)`(419)。
 
-1. 遍历手牌时打牌 → 手牌数组边遍历边变 → 漏牌或越界。**先 `duplicate()` 再遍历**。
-2. `play_card` 对 order 卡的 target 是 `Unit`，heal/shield 目标可以是 HQ —— 但 HQ 不该吃 heal（规则让它 `operation_cost` 无意义），选目标时**排除 HQ**。
-3. 打完牌立刻 `is_over()` 检查（直伤可能直接点死玩家 HQ），是就 `return`。
-4. `score_order` 里**不要复算防御**：`compute_damage` 已经算过 defense 减免，再减一次就双重扣。
+→ **不要调 `play_card`**，新增 `_play_order_for(owner, card, target) -> bool`，内部用上面那四个方法。
+
+**修正 2：`_pick_order_target` 必须带 `owner` 参数。**
+
+签名 `_pick_order_target(card: Card, owner: String) -> Unit`。原规格写的 `_pick_order_target(card)` 单参数在敌方回合没法知道「哪一边是敌人」—— `owner` 是 `_ai()` 的入参，一路传下来。
+
+**修正 3：M3.8a 一上线，5 个主套测试会红 —— 这不是你的 bug，是他们的牌组问题。**
+
+`status_test` / `keywords_test` / `deck_test` / `battle_m2_test` / `opening_test` 这五个文件用 `b.setup(player, enemies, DataLoader.load_cards(), table, seed)`，牌组是**全卡池（含火球）**。AI 一旦会打牌，就会用火球把测试摆上去的木桩打死。
+
+→ **这 5 个文件的改动教练已经提前落好并推送了**（`_unit_only_cards()` 只取单位卡；`opening_test:162` 那条改判牌库数）。你 `git pull` 下来就是对的，**不要碰 `tests/`**。如果第 5 步之后这五个文件还红，先 `git status` 看是不是本地又改了 `tests/`。
+
+#### 43.A.3 三步施工
+
+| 步 | 改什么 | `ai_order_test` | 主套 |
+|---|---|---|---|
+| **1** | `battle.gd` 新增四个方法：`_score_order(card, target) -> int`、`_pick_order_target(card, owner) -> Unit`、`_play_order_for(owner, card, target) -> bool`、`_ai_play_orders(owner) -> void`（插在 `func _enemy_turn()` 之前） | `14 / 7` → **`20 / 4`** | 全绿 |
+| **2** | `_ai()` 开头插 `_ai_play_orders(owner)` + `if is_over(): return` | `20 / 4` → **`20 / 0`** | 全绿 |
+| **3** | 无源码改动（附带测试教练已提前落好） | `20 / 0` | **全绿** |
+
+第 1 步后剩下的 4 条红：`[1]` 三条（卡没离手 / 手牌没少 / HQ 没掉血）+ `[4] 连打两张能量没扣` —— 因为 `_ai()` 还没调 `_ai_play_orders`，这四个方法压根没被调用过。**这是预期的，别在这时候去改测试。**
+
+**`_score_order` 的算法**（这一步是整块的难点，公式给你，代码自己写）：
+
+- damage：`dmg = compute_damage(card.power, card.element, target)` 的 `damage`；免疫或 `dmg <= 0` → 0；`useful = min(dmg, target.hp)`；`score = useful`；`useful >= target.hp` 时 `score *= 2`；最后 `score -= (dmg - useful)`（过量惩罚）
+- heal：`min(card.power, target.max_hp - target.hp)`
+- shield：`min(card.power, target.max_hp - target.hp - target.shield)`
+- **不要在这里再减防御**：`compute_damage` 已经减过（§43.A.5 坑 4）
+
+**验收**
+
+```powershell
+& $g --headless --path . --script res://tests/pending/ai_order_test.gd
+$env:NO_PAUSE=1; cmd /c run_tests.bat
+.	oolsi_order_report.ps1   # 10 seed 对照 + 可复现 + 指令卡计数
+```
+
+`ai_order_report.ps1` 的判据：`[1]` PASS 20 checks；`[2]` 10 个 seed 各自两次跑**逐位一致**；`[3]` 指令卡计数 > 0（实现前是 0，属正常）。
+
+#### 43.A.4 坑
+
+1. 遍历手牌时打牌会改手牌数组 → **先 `duplicate()` 成快照再遍历**
+2. `play_card` 只服务玩家侧（修正 1）—— 抄它会写出一个「AI 花玩家的能量」的鬼 bug
+3. `_pick_order_target` 的 damage 分支要跳过 `u.is_hq`（HQ 不是「可打单位」，HQ 由第 3 条规则单独兜底）
+4. `_play_order_for` 里 `board.remove(target)` 之前要判 `not target.is_hq`
+5. 打完一张牌必须 `is_over()` 早退，否则后面继续出兵会操作一个已经结束的战场
+
+---
 
 ### 43.B M3.8 平衡调参（issue #5，依赖 43.A）
 
-#### 43.B.0 前置事实（§40.4 / HANDOFF §24 的结论，不许忘）
+#### 43.B.0 前置事实（教练实测，**这一条改写了原来的判据**）
 
-**当前 `balance_sim` 胜负 100% 由先手决定**（seed 1..200 探针：玩家先手 90 / 敌方先手 110，恰等于 WIN 90 / LOSE 110；40 局对照 match=40）。**不做先手补偿，调什么卡都是白调。**
+`balance_sim` 现在是**镜像对局**：双方同一副牌（`_build_deck` 从全卡池造，玩家和敌方 `enemy_deck` 是同一次 `p_deck` 的浅拷贝）、同一套 `_ai`、固定 seed 序列。实测 200 局（seed 1）的结果只有两个可能值：
+
+| 局面 | 玩家胜率 | 先手侧胜率 | WIN/LOSE |
+|---|---|---|---|
+| 无补偿 | **45.0%** | **100.0%** | 90 / 110 |
+| 任何「后手方 +1」补偿（能量或抽牌，甚至 +2、+3） | **55.0%** | **0.0%** | 110 / 90 |
+| 后手 HQ 加血 +4 / +8 / +12 / +13 / +14 | 45.0% | 100.0% | 90 / 110 |
+| 后手 HQ 加血 +15 以上 | 55.0% | 0.0% | 110 / 90 |
+
+**每一个 seed 的对局都是「谁先手谁赢」**，一局都不例外。所以：
+
+> **45% 这个数字不是「平衡度」，它就是「200 局里玩家刚好先手了 90 局」的比例。**
+> 任何补偿的作用不是「削弱先手优势」，而是**把整个样本从「先手全赢」翻成「后手全赢」** —— 中间态不存在。
+
+**结论（必须写进 `docs/balance-report.md`）**：
+1. `先手侧胜率 42%–58%` 这条判据在**镜像对局下永远不可能达成**，无论补偿怎么调。要判它，必须先让双方牌组不对称（`player_deck.json` 与 `enemy_deck.json` 现在逐字段相同）。
+2. `balance_sim` 的 `--units-only` 默认只留单位卡，`§43.A` 做完后 AI 会打指令卡，**必须用 `--all-cards` 重跑**才算 M3.8a 之后的真实基线。
 
 #### 43.B.1 施工顺序（四步，不许跳）
 
 | 步 | 做什么 | 判据 |
 |---|---|---|
-| 1 | **先手补偿**：后手方首个回合多 1 能量（或首回合多抽 1 张，二选一，实现前定一个） | 补偿后 200 局胜率偏离 50% ≤ 8 个百分点；先手/后手两侧分开统计都要在 42%–58% |
-| 2 | **AI 打指令卡生效后的再基线**：跑 `balance_sim --games 500 --seed 1` 与 `--games 100 --seed 42`（preflight 口径），记录数字进 `docs/balance-report.md` | 有数字、注明 seed 与局数 |
-| 3 | **卡表微调**：一次只动一类（先动 opcost 最离谱的，再动白板身材），每动一次重跑 500 局 | 每次改动都有前后对照行 |
-| 4 | **定稿**：胜率 45%–55% 且先手两侧都达标 → 写 `docs/balance-report.md`（结论 + 每轮调参对照表 + 未解决问题） | 报告提交 |
+| **1** | **先手补偿**：后手方首个回合多 1 点能量。改 `_begin_turn()` 与 `_enemy_turn()` 两处，`first_move != "player"` / `!= "enemy"` 时 `energy += 1`；**别写成「enemy 永远 +1」** | 补偿后重跑 200 局，**先手侧胜率必须仍然是 0% 或 100%** —— 这个「没变化」是**正确结果**，说明你的补偿是全局翻转而不是部分削弱。把它如实记进报告 |
+| **2** | 让对局**不对称**，否则第 1 步的判据无意义。最小改动：`balance_sim.gd` 加 `--enemy-deck <path>` 参数（缺省 `res://data/decks/enemy_deck.json`），与 `player_deck.json` 分开读 | 两侧牌组不同后，`先手侧胜率` 才可能出现中间值；记录「有 `--enemy-deck` 时」的数字 |
+| **3** | **卡表微调**：一次只动一类（先动 `operation_cost` 最离谱的，再动白板身材），每动一次 `--all-cards` 重跑 500 局 | 每次改动都有前后对照行 |
+| **4** | **定稿**：写 `docs/balance-report.md` | 报告含四步全部数字 + 结论「镜像对局无法测先手优势」 |
 
 #### 43.B.2 验收
 
-- `docs/balance-report.md` 存在且含四步的全部数字；
-- `run_tests.bat` 全绿（调参只动 `cards.json` 数值，测试断言全部动态推导，不应红；红 = 动了不该动的结构）;
+- `docs/balance-report.md` 含 **§43.B.0 的两张表原样复现** + 你自己每一步的前后对照；
+- `run_tests.bat` 全绿（调参只动 `cards.json` 数值与 `balance_sim.gd`，断言全部动态推导，红 = 动了不该动的结构）；
 - `validate_data` 0 错 0 警。
 
 #### 43.B.3 坑
 
-1. **不要用 `balance_sim` 调 UI 手感问题**，它只看胜率/回合数。
-2. 每轮只动**一个变量**，否则对照表没法归因。
-3. 补偿实现别写成「enemy 永远 +1」——判据是**后手方**补偿，谁后手谁拿。
-4. 调参期间 `tests/` 一个字不改（「为变绿改测试」是红线）。
+1. **不要用 `balance_sim` 调 UI 手感**，它只看胜率 / 回合数
+2. 每轮只动**一个变量**，否则对照表无法归因
+3. 补偿写成「谁后手谁拿」，不是「enemy 永远 +1」
+4. 调参期间 `tests/` 一个字不改（「为变绿改测试」是红线）
+5. **看到 0% / 100% 不要以为实现错了** —— 那是镜像对局的必然结果，§43.B.0 已经实测过六种补偿
+
+---
 
 ### 43.C M3.9 收尾 + tag v0.3（issue #6）
 
 | 步 | 做什么 | 判据 |
 |---|---|---|
-| 1 | 全量验收三件套：`run_tests.bat` ALL GREEN（20+ 文件）、`validate_data` PASS、`tools/check.bat` PASS | 退出码全 0 |
-| 2 | `balance_sim --games 200 --seed 1` 与 `--games 100 --seed 42` 数字写进 README 状态段 | 与 balance-report 一致 |
-| 3 | README「怎么开一局（命令行）」段落检查：`launch_editor.bat` / 直接跑 godot 的路径都对 | 人工照着跑一遍 |
+| 1 | 全量验收三件套：`run_tests.bat`、`validate_data`、`tools/check.bat` | 退出码全 0；主套 **21 文件 / 621 项**（`elemental_shield_test` 启用后） |
+| 2 | `balance_sim --games 200 --seed 1` 与 `--games 100 --seed 42` 数字写进 README 状态段 | 与 `balance-report` 一致 |
+| 3 | README「怎么开一局（命令行）」段落：`launch_editor.bat` / 直接跑 godot 的路径都对 | 人工照着跑一遍 |
 | 4 | HANDOFF §0/§4/§7 收口到「M3 全部完成」；issue #4/#5/#6 全关（回帖带验收数字） | milestone M3 关闭率 100% |
-| 5 | `git tag -a v0.3 -m "M3 完成：关键词/兵科/卡池20+/元素v3/per-card limit/AI选目标+指令卡/平衡"` + push tag | `git ls-remote --tags origin` 有 v0.3 |
+| 5 | `git tag -a v0.3 -m "M3 完成：关键词/兵科/卡池20+/元素v3/per-card limit/AI指令卡/元素盾/平衡"` + push tag | `git ls-remote --tags origin` 有 v0.3 |
 
 **坑**：tag 之前 `git status` 必须干净（学生 WIP 不许混进 v0.3）；tag 打在**已 push 的 main HEAD** 上。
+
+---
 
 ### 43.D M3 收尾总验收（M3.9 前跑一遍）
 
 | 项 | 判据 |
 |---|---|
-| 主套 | `run_tests.bat` ALL GREEN，文件数 = 启用测试数（当前 20 + ai_order 1 = 21） |
-| 主套项数 | 560 + ai_order_test 项数（约 14）≈ 574；以实测为准，公式写进提交信息 |
-| 数据 | `validate_data` 0 错 0 警 |
-| 平衡 | 45%–55% 且先手两侧达标（43.B 判据） |
-| 反假绿 | M3.8a 用「评估函数恒返回 -1 → AI 一张卡都不打 → [1] 红」；「阈值改 0 → [2] 的过量惩罚断言红」两条探针 |
+| 主套 | `run_tests.bat` ALL GREEN，**21 文件**（20 + `elemental_shield_test`），**621 项** |
+| 数据 | `validate_data` 0 错 0 警，含 `敌人 4 种` |
+| 平衡 | `docs/balance-report.md` 含 §43.B.0 的镜像对局结论；胜率 45%–55% 是唯一可达区间（±5 个百分点，不是「偏离 8 点」那种写法） |
+| 反假绿 | 元素盾四组（§42.16 第 8 步）；M3.8a 两组：「`_score_order` 恒返回 -1 → 一张卡都不打 → [1] 红」「阈值改 0 → [2] 的过量惩罚断言红」 |
+| 编码 | 所有 `.gd` / `.md` / `.json` 无 BOM（`enemies.json` 例外：它**本来就有** BOM，保持原样）、LF 行尾 |
 
 
 ---
