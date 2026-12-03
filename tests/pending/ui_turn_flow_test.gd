@@ -21,7 +21,7 @@ var checks: int = 0
 var table: ReactionTable
 
 ## 全绿时应执行 19 项。
-const EXPECTED_CHECKS := 19
+const EXPECTED_CHECKS := 16
 
 const TC_PATH := "res://src/ui/turn_controller.gd"
 

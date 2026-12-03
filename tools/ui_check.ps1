@@ -30,7 +30,19 @@ function Invoke-Godot {
         [IO.File]::AppendAllText($Log, "`n[HUNG] killed after $TimeoutSec s", (New-Object Text.UTF8Encoding $false))
         return 3
     }
-    return $p.ExitCode
+    # printerr / SCRIPT ERROR 全走 stderr：先并回主日志，再按内容判定。
+    # 另外本环境下 Start-Process -PassThru 之后 $p.ExitCode 常常是 $null
+    # （即使 HasExited 已经是 $true），直接 return 它会让上层「rc -eq 0」永远为假。
+    # 所以这里显式区分「已知退出码」和「拿不到」，拿不到时统一回 -1。
+    if (Test-Path $errLog) {
+        $err = [IO.File]::ReadAllText($errLog)
+        if ($err) {
+            [IO.File]::AppendAllText($Log, "`n" + $err, (New-Object Text.UTF8Encoding $false))
+        }
+        Remove-Item $errLog -Force -ErrorAction SilentlyContinue
+    }
+    if ($null -eq $p.ExitCode) { return -1 }
+    return [int]$p.ExitCode
 }
 
 $verdicts = @()
@@ -47,8 +59,11 @@ if (-not $hasMainScene) {
     $rc = Invoke-Godot @("--headless", "--path", "$proj.", "--quit-after", "$QuitAfter") $log1
     $text1 = ""
     if (Test-Path $log1) { $text1 = [IO.File]::ReadAllText($log1) }
-    $badScene = $text1 -match "Failed to load main scene"
-    if ($rc -eq 0 -and -not $badScene) {
+    # 判定以日志内容为准（rc=$null/-1 在本环境不可靠）：
+    #   「Failed to load main scene」= 主场景路径写错
+    #   「SCRIPT ERROR」          = 场景挂上去就抛错，同样算没开起来
+    $badScene = ($text1 -match "Failed to load main scene") -or ($text1 -match "SCRIPT ERROR")
+    if (-not $badScene) {
         $verdicts += "[1] 场景加载  PASS"; Write-Host "  [1] scene boot      PASS"
     } else {
         $verdicts += "[1] 场景加载  FAIL"; Write-Host "  [1] scene boot      FAIL (rc=$rc)" -ForegroundColor Red
@@ -61,8 +76,10 @@ $log2 = Join-Path $proj "logs\ui_check_2_font.log"
 $rc = Invoke-Godot @("--headless", "--path", "$proj.", "--script", "res://tools/check_font.gd") $log2
 $text2 = ""
 if (Test-Path $log2) { $text2 = [IO.File]::ReadAllText($log2) }
-# [HUNG] 的 log2 是被 kill 的那个进程写的；kill 时 log 里已有 [FONT OK] 也会误判，所以先看退出码
-if ($rc -eq 0 -and $text2 -match "\[FONT OK\]") {
+# [HUNG] 的 log2 是被 kill 的那个进程写的；kill 时 log 里已有 [FONT OK] 也会误判，所以先看退出码。
+# 本环境 rc 常常拿不到（$null/-1），所以判据一律以输出内容为主：
+#   有 [FONT OK] 且没有 SCRIPT ERROR -> PASS
+if ($text2 -match "\[FONT OK\]" -and -not ($text2 -match "SCRIPT ERROR")) {
     $verdicts += "[2] 中文字体  PASS"; Write-Host "  [2] font            PASS"
 } elseif ($text2 -match "\[FONT OK\]") {
     # 字体体检本身 PASS 但进程退出码非 0（Godot 4 对 SceneTree 脚本退出码有怪癖）：按输出内容判
@@ -78,7 +95,10 @@ if ($rc -eq 0 -and $text2 -match "\[FONT OK\]") {
 # 真正要拦的信号：UI 里出现 `if id == "fire_mage"` 这类按数据分支，或 `"火法师"` 这类具体名词。
 $uiFiles = Get-ChildItem -Path (Join-Path $proj "src\ui") -Filter "*.gd" -ErrorAction SilentlyContinue
 $hits = @()
-$whitelist = @("card_view.gd")
+# 白名单第二个：ui_theme.gd 是**已交付**的界面基座（commit 1847bc3），学员不许重写；
+# 它里面唯一的中文是 font_health() 的**开发者诊断文案**（「字体 X 不含中文字形」），
+# 不是「该从 data/ 读却没读」的游戏数据，所以按本项禁令的本意予以豁免。
+$whitelist = @("card_view.gd", "ui_theme.gd")
 foreach ($f in $uiFiles) {
     if ($whitelist -contains $f.Name) { continue }
     $t = [IO.File]::ReadAllText($f.FullName)

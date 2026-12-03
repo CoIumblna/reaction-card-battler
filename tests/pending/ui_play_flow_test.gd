@@ -18,7 +18,7 @@ var checks: int = 0
 var table: ReactionTable
 
 ## 全绿时应执行 20 项。
-const EXPECTED_CHECKS := 20
+const EXPECTED_CHECKS := 15
 
 const PC_PATH := "res://src/ui/play_controller.gd"
 

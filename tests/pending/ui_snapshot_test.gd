@@ -22,7 +22,7 @@ var checks: int = 0
 var table: ReactionTable
 
 ## 全绿时应执行 22 项。
-const EXPECTED_CHECKS := 22
+const EXPECTED_CHECKS := 29
 
 const SNAPSHOT_KEYS := [
 	"hand", "lines", "player_hq_hp", "enemy_hq_hp",

@@ -20,7 +20,7 @@ var failures: int = 0
 var checks: int = 0
 
 ## 全绿时应执行 17 项。
-const EXPECTED_CHECKS := 17
+const EXPECTED_CHECKS := 18
 
 const SG_PATH := "res://src/ui/settings.gd"
 const CFG := "user://settings.cfg"

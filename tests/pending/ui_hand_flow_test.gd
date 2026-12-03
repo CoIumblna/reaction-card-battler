@@ -20,7 +20,7 @@ var failures: int = 0
 var checks: int = 0
 
 ## 全绿时应执行 21 项。
-const EXPECTED_CHECKS := 21
+const EXPECTED_CHECKS := 22
 
 const HC_PATH := "res://src/ui/hand_controller.gd"
 const CARD_W := 200.0          # 与 card_view.gd:29 一致

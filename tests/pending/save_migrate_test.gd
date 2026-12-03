@@ -20,7 +20,7 @@ var checks: int = 0
 var table: ReactionTable
 
 ## 全绿时应执行 16 项。
-const EXPECTED_CHECKS := 16
+const EXPECTED_CHECKS := 14
 
 const SAVE_DIR := "user://saves/"
 

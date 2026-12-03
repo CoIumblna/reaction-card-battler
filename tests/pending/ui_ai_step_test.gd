@@ -23,7 +23,7 @@ var checks: int = 0
 var table: ReactionTable
 
 ## 全绿时应执行 16 项。
-const EXPECTED_CHECKS := 16
+const EXPECTED_CHECKS := 12
 
 ## 2026-12-03 实测抓的 `run_auto(30)` 改动前真值：[seed, outcome, turn]
 const BASELINE := [
@@ -147,7 +147,7 @@ func _set_ai(b: Battle, player_ai: bool, enemy_ai: bool) -> bool:
 # ---------------------------------------------------------------- [1] 单步循环
 
 func _test_step_loop() -> void:
-	print("[1] 循环 ai_step() 能走完一整局，不卡死、无 SCRIPT ERROR")
+	print("[1] 循环 ai_step() 能走完一整局，不卡死、无脚本报错")
 	var b := _new_battle()
 	if not _set_ai(b, true, true):
 		_check(false, "[1] Battle 没有 ai_sides 字段（等 §37.3 实现，见 §44.1 语义定稿）")

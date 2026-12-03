@@ -21,7 +21,7 @@ var failures: int = 0
 var checks: int = 0
 
 ## 全绿时应执行 18 项。
-const EXPECTED_CHECKS := 18
+const EXPECTED_CHECKS := 21
 
 const BL_PATH := "res://src/ui/board_layout.gd"
 

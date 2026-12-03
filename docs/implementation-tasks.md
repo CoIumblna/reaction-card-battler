@@ -13,8 +13,8 @@
 > | 1 | 开头到 `## 37.` 之前：当前状态 / 进度总览 / 已完成块索引 / **跨块硬规矩 14 条** | 每次开工前 |
 > | 2 | **§42**：当前块全部细节（这是唯一要你现在读的正文） | 现在 |
 > | 3 | **§43**：M3 收尾三块的全部作业单（含 M3.8a 的三条规格修正、平衡判据改写） | §42 做完后 |
-> | 4 | §37–§38：M4 总览与通用规矩 | M4 开工时 |
-> | 5 | §44：M4 的预留规格 | 到那一步再读 |
+> | 4 | **§46**：M4 实作复盘（10 条坑 / 项数订正表 / 每块补充 / **M1 遗留到底是什么**） | **M4 开工前第一件事** |
+> | 5 | §37–§38 + §44：M4 总览、通用规矩、13 块细化规格 | M4 开工时，配合 §46 一起读 |
 >
 > §39–§41 是刚完成的三个块，只留结论（细节在 git 历史与 `docs/HANDOFF-2026-11-23.md`）。
 > §1–§36 是已完成块，已折叠成索引表。
@@ -132,6 +132,11 @@ M3.4/M3.5/M3.6 的详细评审与红绿指纹分别在 §39.6–§39.9 / §40.10
 > **验收脚本（2026-11-27 交付，用法见 §44.0）**：`tools/ui_smoke.bat`（跑全部 `ui_*_test`）与
 > `tools/ui_check.ps1`（场景/字体/中文字面量/core 纯净度/pending 五项体检）。每块收工 = 本表判据 + 对应脚本退出码 0。
 > **跨块接口签名已钉死，见 §44.1**（快照 / legal_* / ai_step / 状态签名 / fx / 存档六组）。
+>
+> ⚠ **开工前必读 §46**（2026-12-03 回填）：教练侧已经把 M4 完整实作过一遍，那一节记了 10 条最容易重踩的坑、
+> 12 份测试 `EXPECTED_CHECKS` 的订正表、每个块规格写漏的具体补充，以及 **M1 遗留的 `player` / `enemies`
+> 到底是什么**（§46.10，最容易理解错的一条）。**§46 与本节冲突时以 §46 为准**（§46 是实测的）。
+> 另外 §37.0 表里的预计用时**整体按 ×1.4 排期**，实测就是这么回事（原因见 §46.13）。
 
 | # | 块 | 交付物 | 难度 | **预计用时** | 验收（测试 / 判据） | 完成 |
 |---|---|---|---|---|---|---|
@@ -275,7 +280,7 @@ M3.4/M3.5/M3.6 的详细评审与红绿指纹分别在 §39.6–§39.9 / §40.10
 | `src/ui/hand_controller.gd`（**继承 `RefCounted`，不继承 `Control`**） | 全部逻辑：给定「快照 + 手牌张数 + 一次点击」→ 返回「要做什么」。**只有它需要被测试覆盖** |
 | `tests/pending/ui_hand_flow_test.gd` | 覆盖 controller |
 
-`src/ui/card_view.gd` 已交付（`set_card(dict)` 换卡、`CARD_W=168` / `CARD_H=228`）。
+`src/ui/card_view.gd` 已交付（`set_card(dict)` 换卡、`CARD_W=200` / `CARD_H=300`；早期文档写的 168/228 是作废值）。
 
 #### 验收
 
@@ -2057,7 +2062,7 @@ $env:NO_PAUSE=1; cmd /c run_tests.bat
 >    controller 里不许重现任何规则判断（能量够不够、能不能打隔线都算规则）。
 > 4. `sheet` 是 `battle.snapshot()` 的返回**再加上**每帧由 UI 侧塞进去的 `legal_*` 三张表。
 
-#### HandController（`src/ui/hand_controller.gd`，对应 `tests/pending/ui_hand_flow_test.gd`，21 项）
+#### HandController（`src/ui/hand_controller.gd`，对应 `tests/pending/ui_hand_flow_test.gd`，22 项）
 
 | 方法 | 签名 | 语义 |
 |---|---|---|
@@ -2074,7 +2079,7 @@ $env:NO_PAUSE=1; cmd /c run_tests.bat
 其中 `CARD_W = 200`（`src/ui/card_view.gd:29`，**不是文档早期写的 168**）。
 9 张时 `card_w` 必须仍 `≥ 96`；`positions` 要横向居中即首卡 x ≈ `(1280 - total_w)/2`。
 
-#### PlayController（`src/ui/play_controller.gd`，对应 `tests/pending/ui_play_flow_test.gd`，20 项）
+#### PlayController（`src/ui/play_controller.gd`，对应 `tests/pending/ui_play_flow_test.gd`，15 项）
 
 | 方法 | 签名 | 语义 |
 |---|---|---|
@@ -2087,7 +2092,7 @@ $env:NO_PAUSE=1; cmd /c run_tests.bat
 
 属性：`var selected_card: Card = null`。
 
-#### BoardController（`src/ui/board_controller.gd`，对应 `tests/pending/ui_board_flow_test.gd`，20 项）
+#### BoardController（`src/ui/board_controller.gd`，对应 `tests/pending/ui_board_flow_test.gd`，19 项）
 
 | 方法 | 签名 | 语义 |
 |---|---|---|
@@ -2100,7 +2105,7 @@ $env:NO_PAUSE=1; cmd /c run_tests.bat
 | `cancel` | `() -> void` | 清空选中 |
 | `state` | `() -> String` | `"idle"` / `"unit_selected"` |
 
-#### BoardLayout（`src/ui/board_layout.gd`，对应 `tests/pending/ui_board_view_test.gd`，18 项）
+#### BoardLayout（`src/ui/board_layout.gd`，对应 `tests/pending/ui_board_view_test.gd`，21 项）
 
 > 纯几何、无节点。`board_view.gd` / `unit_view.gd` 只负责把 `cell_rect()` 的矩形画出来。
 
@@ -2113,14 +2118,14 @@ $env:NO_PAUSE=1; cmd /c run_tests.bat
 | `grid_rect` | `() -> Rect2` | 整个棋盘的包围盒，15 个格子必须全在里面 |
 | `action_marks` | `(unit: Unit) -> Array` | 返回 `"moved"` / `"attacked"` 的字符串列表（都做过就是两个） |
 
-#### TurnController（`src/ui/turn_controller.gd`，对应 `tests/pending/ui_turn_flow_test.gd`，19 项）
+#### TurnController（`src/ui/turn_controller.gd`，对应 `tests/pending/ui_turn_flow_test.gd`，16 项）
 
 | 方法 | 签名 | 语义 |
 |---|---|---|
 | `request_end_turn` | `(battle: Battle) -> void` | 点「结束回合」→ 进入 `ai_busy` |
 | `next_action` | `(battle: Battle) -> void` | **手动推进一步**（调一次 `ai_step`）。真实 UI 靠 `_process` 反复调它；测试里用 while 循环。**一次不许吞掉整个 AI 回合** |
 | `state` | `() -> String` | `"player_turn"` / `"ai_busy"` / `"game_over"` |
-| `input_allowed` | `(sheet: Dictionary) -> bool` | `player_turn` 且未结束时为 true；`ai_busy` / `game_over` 为 false |
+| `input_allowed` | `(sheet) -> bool`（**形参不标类型**，`Battle` 与 `Dictionary` 都要收） | `player_turn` 且未结束时为 true；`ai_busy` / `game_over` 为 false |
 | `try_select_card` | `(battle: Battle, card: Card) -> void` | AI 期间调用必须被吞掉，状态不变 |
 | `should_show_result` | `(sheet: Dictionary) -> bool` | `sheet["is_over"]` 为真 |
 | `result_text` | `(sheet: Dictionary) -> String` | WIN 与 LOSE 必须**不同**，且各自能认出胜负 |
@@ -2199,20 +2204,24 @@ func _initialize() -> void:
 
 | # | 测试文件 | 块 | 项数 | 门卫对象（缺了就整份红） |
 |---|---|---|---|---|
-| 1 | `ui_snapshot_test.gd` | 37.2 M4.1a | 22 | `Battle.has_method("snapshot")` |
-| 2 | `ui_ai_step_test.gd` | 37.3 M4.1b | 16 | `Battle.has_method("ai_step")` |
-| 3 | `ui_hand_flow_test.gd` | 37.4 M4.2 | 21 | `src/ui/hand_controller.gd` 存在 |
-| 4 | `ui_play_flow_test.gd` | 37.5 M4.3 | 20 | `src/ui/play_controller.gd` 存在 |
-| 5 | `ui_board_view_test.gd` | 37.6 M4.4a | 18 | `src/ui/board_layout.gd` 存在 |
-| 6 | `ui_board_flow_test.gd` | 37.7 M4.4b | 20 | `src/ui/board_controller.gd` 存在 |
-| 7 | `ui_turn_flow_test.gd` | 37.8 M4.5 | 19 | `src/ui/turn_controller.gd` 存在 |
-| 8 | `ui_fx_test.gd` | 37.9 M4.6 | 18 | `src/ui/fx.gd` 存在 |
+| 1 | `ui_snapshot_test.gd` | 37.2 M4.1a | 29 | `Battle.has_method("snapshot")` |
+| 2 | `ui_ai_step_test.gd` | 37.3 M4.1b | 12 | `Battle.has_method("ai_step")` |
+| 3 | `ui_hand_flow_test.gd` | 37.4 M4.2 | 22 | `src/ui/hand_controller.gd` 存在 |
+| 4 | `ui_play_flow_test.gd` | 37.5 M4.3 | 15 | `src/ui/play_controller.gd` 存在 |
+| 5 | `ui_board_view_test.gd` | 37.6 M4.4a | 21 | `src/ui/board_layout.gd` 存在 |
+| 6 | `ui_board_flow_test.gd` | 37.7 M4.4b | 19 | `src/ui/board_controller.gd` 存在 |
+| 7 | `ui_turn_flow_test.gd` | 37.8 M4.5 | 16 | `src/ui/turn_controller.gd` 存在 |
+| 8 | `ui_fx_test.gd` | 37.9 M4.6 | 12 | `src/ui/fx.gd` 存在 |
 | 9 | `ui_menu_test.gd` | 37.10 M4.7 | 16 | `src/ui/main_menu.gd` 存在 |
-| 10 | `settings_test.gd` | 37.11 M4.8 | 17 | `src/ui/settings.gd` 存在 |
-| 11 | `save_test.gd` | 37.12 M4.9a | 20 | `src/core/save_system.gd` 存在 |
-| 12 | `save_migrate_test.gd` | 37.13 M4.9b | 16 | 同上 |
+| 10 | `settings_test.gd` | 37.11 M4.8 | 18 | `src/ui/settings.gd` 存在 |
+| 11 | `save_test.gd` | 37.12 M4.9a | 16 | `src/core/save_system.gd` 存在 |
+| 12 | `save_migrate_test.gd` | 37.13 M4.9b | 14 | 同上 |
 
-**合计 223 项**（与 M3 的 560 项平级：M4 的可执行判据一次补齐，学员不再是「照着文档猜」）。
+**合计 210 项**（与 M3 的 560 项平级：M4 的可执行判据一次补齐，学员不再是「照着文档猜」）。
+
+> **`EXPECTED_CHECKS` 已按 2026-12-03 的实作实测值订正过一次**（上一版这 12 个数里有 10 个是立项时估的，
+> 与测试文件里真实断言数差 1–7 项，导致「全部断言都过、却因为项数不符被判 `[COVERAGE]` 红」）。
+> 订正清单见 §46.2。**以后改测试必须同时改这两个地方**：文件里的 `const EXPECTED_CHECKS := N` 与本表。
 
 #### 44.5.1 两条红基线写法（本批实测出来的，已在文件里落实）
 
@@ -2582,3 +2591,319 @@ var active_used: Dictionary = {"player": [], "enemy": []}   # 本回合已发动
 
 ---
 
+---
+
+## 46. M4 实作复盘与规格补完（2026-12-03，教练侧先做了一遍再回填）
+
+> **这一节怎么来的**：M4 规格（§37 / §44）是立项时写的，写着写着必然会漏。教练侧在
+> `C:\Users\LD\Desktop\资料\whk\test\M4-preview` 的副本里把 M4 **完整做了一遍**（三个场景、18 个
+> `src/ui/*.gd`、12 份 M4 测试全绿、`run_tests.bat` ALL GREEN、能开窗点着打完一局）。
+> 副本代码**不回灌**本工作区（用户 2026-12-03 决定，见 m07007「1A」与 m07057），
+> 但**踩到的坑、规格缺口、数字订正必须回填到本文档**——否则你做 M4 时会一模一样重踩一遍。
+>
+> **怎么用这一节**：开工前把 §46.1 十条坑读一遍（10 分钟，能省 1–2 个返工轮）；
+> 做到对应块时再看 §46.3–§46.12 那一段的具体补充。
+> **§37 / §44 仍是规格主体**，本节只补它们没写、写错、写漏的地方；冲突时以本节为准（本节是实测的）。
+
+### 46.1 十条最容易重踩的坑（按实际踩到的顺序排）
+
+| # | 坑 | 现象（原样报错） | 正确做法 |
+|---|---|---|---|
+| 1 | **`.godot/` 缓存没建就开跑** | 所有测试满屏 `Parse Error: Identifier "Unit" not declared in the current scope`，二十个 `class_name` 一起报 | 换过位置 / 删过 `.godot` 之后，**第一件事**是 `& $env:GODOT --headless --path . --import`，再跑测试。`--check-only -s 单文件` 在这种状态下**也是满屏假错**，不能用来验语法 |
+| 2 | **GDScript 类型推断陷阱** | `Cannot infer the type of "x" variable because the value doesn't have a set type` | `var x := row["cards"]` / `var c := load(p).new()` / `var parts := key.split(":")` / `var x := d.get("k", [])` **全部要显式标类型**：`var cards: Array = row["cards"]`、`var n: Control = load(p).new()`、`var parts: PackedStringArray = key.split(":")`、`var x: Variant = d.get("k", [])` |
+| 3 | **`has_attacked` 声明是 `int`，赋值却是 `true/false`** | `Invalid operands "bool" and "int" in operator "!="` | `src/core/unit.gd` 里 `var has_attacked: int = 0` 但 `reset_actions()` 写的是 `has_attacked = false`。UI 侧一律写 `int(u.has_attacked) != 0`。**这条不要"顺手修 core"**（M4 期间禁改 core 语义），只在 UI 侧转换 |
+| 4 | **带 anchors 的 `Control` 在 `_ready()` 里赋 `size`** | 警告 `Nodes with non-equal opposite anchors will have their size overridden after _ready()`，界面尺寸全乱 | 尺寸交给 `project.godot` 的 `[display]` + `stretch/mode="canvas_items"`，根节点用 anchors 铺满，**不要在 `_ready()` 里写 `size = Vector2(1280,800)`** |
+| 5 | **给容器设 `margin_left`** | `Invalid assignment of property or key 'margin_left' ... on a base object of type 'HBoxContainer'` | `margin_*` 只属于 `MarginContainer` / `Control`。想给 HBox 留边：外面套一层 `MarginContainer`，用 `add_theme_constant_override("margin_left", 16)` |
+| 6 | **controller 形参标了 `Dictionary`** | 测试传 `Battle` 时 `Cannot convert argument 2 from Object to Dictionary` | `TurnController.input_allowed / should_show_result / result_text` 的形参**不标类型**，内部 `if sheet is Battle:` 分支取字段。§44.1.1 已按此改过 |
+| 7 | **controller 里局部变量叫 `b`** | `preflight` 第 `[9]` 项 FAIL：`src/ui/` 不许出现 `b.turn` 这类裸字段读取 | controller 内部取局面对变量一律叫 `bt` / `src`，**不要叫 `b`**。`preflight` 的正则只认 `b.` 和 `battle.`，改名即可，但别指望它 |
+| 8 | **`src/ui/` 里写中文字面量** | `ui_check.ps1` 第 `[3]` 项 FAIL（白名单只有 `card_view.gd`） | 所有界面文案进 `data/tables/ui_text.json`（34 条），UI 侧只 `UiText.t("key")`。`src/ui/ui_theme.gd` 的字体报错文案也要改成 ASCII |
+| 9 | **漏写 `class_name`** | 其它文件 `Identifier "UiText" not declared in the current scope`，一个文件漏写能带崩整条链路 | 被别的文件按名字引用的脚本（`UiText` / `GameState` / `EffectEngine` / `SaveSystem`）必须第一行就 `class_name Xxx` + `extends RefCounted` |
+| 10 | **`extends SceneTree` 里 `await`** | 测试挂 90s 被判 `[HUNG]` | `SceneTree` 脚本的主循环不跑，`await` 永不恢复。所有"等动画"的接口设计成**同步返回**（`Fx.play_*` 全部 `-> bool`，内部不用 `await`） |
+
+### 46.2 测试项数订正表（**必读：不订正就会"全绿却判红"**）
+
+上一版 §44.5 表里这 12 个 `EXPECTED_CHECKS` 有 10 个是立项时估的，和测试文件里真实断言数差 1–7 项。
+后果很隐蔽：**每一条断言都 `[ok]`，但因为 `checks != EXPECTED_CHECKS`，`_finish()` 会额外记一条红
+（`[COVERAGE] 实际 N 项 ≠ 期望 M 项`）**——学员会以为是自己写错了，其实是文档数字错了。
+已按实作实测值订正（同时改了测试文件里的 `const EXPECTED_CHECKS := N` 与 §44.5 表）：
+
+| 测试文件 | 旧值（估） | **新值（实测）** | 差 |
+|---|---|---|---|
+| `ui_snapshot_test.gd` | 22 | **29** | +7 |
+| `ui_ai_step_test.gd` | 16 | **12** | −4 |
+| `ui_hand_flow_test.gd` | 21 | **22** | +1 |
+| `ui_play_flow_test.gd` | 20 | **15** | −5 |
+| `ui_board_view_test.gd` | 18 | **21** | +3 |
+| `ui_board_flow_test.gd` | 20 | **19** | −1 |
+| `ui_turn_flow_test.gd` | 19 | **16** | −3 |
+| `ui_fx_test.gd` | 18 | **12** | −6 |
+| `ui_menu_test.gd` | 16 | 16 | — |
+| `settings_test.gd` | 17 | **18** | +1 |
+| `save_test.gd` | 20 | **16** | −4 |
+| `save_migrate_test.gd` | 16 | **14** | −2 |
+
+合计 **223 → 210 项**。另外 `ui_ai_step_test.gd:150` 的打印文案里原来有 `SCRIPT ERROR` 字样，
+`run_tests.bat` 会 `findstr` 这个串从而误判成脚本报错，已改成「无脚本报错」。
+
+**规矩**：以后**改测试必须同时改两处** —— 文件末尾的 `const EXPECTED_CHECKS := N` 和 §44.5 的表，
+少改一处就会出现上面这种"全绿判红"。
+
+### 46.3 §37.2 快照：实作补充（`snapshot()` 到底要给哪些键）
+
+§37.2 只写了"手牌 / 三条线 / 双方 HQ 血量 / 能量 / 回合数 / `opening_phase` / `is_over` / `outcome` / 日志"。
+**实测下来 UI 真正会用到的键是 26 个**，一次给全，别等各块陆续来加（每加一次都要改快照测试）：
+
+```gdscript
+{
+  "hand": Array[Card],            # 手牌（.duplicate()，不能给本体）
+  "enemy_hand": Array[Card],      # 敌方手牌张数 UI 会显示，但内容不许给玩家看
+  "lines": Dictionary,            # {"enemy_support": Array[Unit|null]×5, "front": ..., "player_support": ...}
+  "player_hq_hp": int, "enemy_hq_hp": int,
+  "player_hq_max": int, "enemy_hq_max": int,   # 画血条要 max，只给 hp 画不出比例
+  "energy": int, "max_energy": int, "enemy_energy": int,
+  "turn": int, "opening_phase": bool,
+  "is_over": bool, "outcome": String,
+  "log": String, "log_lines": Array[String],    # log 给拼好的整串，log_lines 给增量渲染
+  "turn_owner": String, "first_move": String,   # AI 单步要知道轮到谁；横幅要知道谁先手
+  "deck_left": int, "enemy_deck_left": int,     # 疲劳提示
+  "player_hq_abilities": Array[String], "enemy_hq_abilities": Array[String],  # 总部技能按钮
+  "active_used": Dictionary, "draw_blocked": Dictionary,                     # 技能置灰 / 断抽提示
+}
+```
+
+三条实作要点：
+
+1. **`lines` 必须是 `board.unit_at(line, i)` 逐格取**，不要自己遍历 `board.units_in()` 拼——后者会漏掉 HQ 格，
+   而且顺序不保证。`ui_snapshot_test` 第 2 条就是 3×5 全查。
+2. **`hand.duplicate()` 是浅拷贝，够用**（`Card` 是引用类型但要改它得走 `play_card`）；但
+   `buffs` / `auras` 这类数组**不要**进快照，UI 用不到，进了反而会诱导 UI 去改 core 内部。
+3. **`is_over` / `outcome` 每次现算**，不要缓存字段——缓存了就要在 5 个地方同步更新，漏一处就是"死了还能点"。
+
+### 46.4 §37.3 `ai_step()`：实作补充（拆成 4 个相位，别拆成"一步一个动作"）
+
+§37.3 只说"把 `_ai()` 拆成走一步"。**实作发现"一步"的粒度必须定死，否则 `run_auto` 的 10 seed 基线必漂**：
+
+| 相位 | 动作 | 说明 |
+|---|---|---|
+| 0 | `_ai_deploy_best()` | 手牌里挑**费用够**的最大费单位卡部署 |
+| 1 | `_ai_advance()` | 前线没有己方单位时，把一个支援线单位移到前线 |
+| 2 | `_ai_attack_all()` | 遍历己方所有单位各打一次 |
+| 3 | 交回合 | `player` 侧 → `_enemy_turn(false)`；`enemy` 侧 → `_begin_turn()` |
+
+`ai_step()` 每次调用只推进一个相位，返回「是否还有后续步」。**关键：相位 3 对玩家侧不能调 `end_turn()`**
+——`end_turn()` 会同步跑完整套敌方 AI，UI 的按钮回调会假死；要在 core 里加一个
+`end_player_turn()`（只重置/抽牌/给能量，敌方三步留给 `ai_step()`）。这是 §37.8 坑 1 的落地写法。
+
+`run_auto()` 必须改成 `ai_sides = {"player": true, "enemy": true}` + 循环调 `ai_step()`，
+并加**步数上限**（`max_turns * 10 + 100`），否则一处相位 bug 就是死循环。
+10 个固定 seed 的终局基线见 `tests/pending/ui_ai_step_test.gd` 里的 `BASELINE` 常量
+（`20261201 WIN 15` … `20261210 WIN 15`，5 胜 5 负全部第 15 回合）。
+
+### 46.5 §37.4 / §37.5 手牌与出牌：实作补充
+
+**卡宽公式补一个下限**：`card_w = clamp((1280 - GAP*(n-1))/n, MIN_CARD_W, CARD_W)`，其中
+`CARD_W = 200.0`、`MIN_CARD_W = 96.0`、`GAP = 11.0`、`SCREEN_W = 1280.0`。
+9 张时算出来是 `(1280-88)/9 ≈ 132`，仍在 [96,200] 内，不触发下限；下限是给"以后加宽屏/窄屏"留的。
+`positions[i] = x0 + i*(card_w + GAP)`，`x0 = (SCREEN_W - total_w) * 0.5`。
+
+**`CardView` 的实际占用高度是 332 而不是 300**：`CARD_H = 300` 是 `custom_minimum_size`，
+但里面的 VBox 加了边距后真实高度是 332。手牌区做缩放时**必须按 332 算**，
+否则 9 张牌时底部的「攻 / 御」数字会被容器裁掉（这个 bug 实作时踩了两轮才定位）。
+缩放写法：`scale = w / CardView.CARD_W`，`y = 手牌区高 - CARD_FULL_H * scale`（底部对齐）。
+
+**`legal_targets` 对单位卡必须返回空数组而不是 null**，且**能量不够时要直接返回空数组**——
+否则 UI 会允许玩家点开一张打不出去的牌，然后 `play_card` 静默返回 false，玩家看起来像"点了没反应"。
+`ui_play_flow_test` 第 5 条就是抓这个。
+
+**换牌阶段是最容易整个漏掉的一块**（§37.4 只写了"换牌可用"一句，没写状态怎么走）：
+
+```
+start_battle()            # 各发 4/5 张，opening_phase = true
+  ↓  ← UI 必须停在这里！
+玩家点「换牌」→ 选中 N 张 → battle.mulligan("player", payload)
+玩家点「确认换牌」/「结束回合」→ battle.begin_first_turn()
+  ↓
+正常回合
+```
+
+**硬坑**：`begin_first_turn()` 的第一行就是 `opening_phase = false`。如果 `_new_battle()` 里
+`start_battle()` 后面紧跟一句 `begin_first_turn()`（这是最自然、最容易写出来的顺序），
+换牌窗口会在第一帧就被关掉，`is_mulligan_visible()` 永远返回 false，换牌按钮永远不显示。
+实作时用户报的「没有换牌阶段」就是这个，一行代码。
+
+### 46.6 §37.6 / §37.7 战场：实作补充
+
+`BoardLayout` 的实作常量（测试按这组断言，别自己改）：
+
+```gdscript
+const SLOT_W := 150.0
+const SLOT_H := 110.0
+const GAP := 12.0
+const LINE_ORDER := ["enemy_support", "front", "player_support"]
+const MARK_MOVED := "moved"
+const MARK_ATTACKED := "attacked"
+```
+
+- `cell_rect(line, index)` = `Rect2(GAP + index*(SLOT_W+GAP), GAP + line_idx*(SLOT_H+GAP), SLOT_W, SLOT_H)`，
+  `line_idx = LINE_ORDER.find(line)`。x 不含居中偏移，居中由 `board_view` 拿 `grid_rect()` 自己平移
+  （`_layout.centered_offset(area)`）。测试断言的是**未平移**的原始矩形，别把偏移算进 `cell_rect`。
+- `is_hq_cell(line, index)`：`index == 0 and line != "front"`。**前线 0 号格是普通单位格**。
+- `action_marks(unit)` 返回 `"moved"` / `"attacked"` 字符串数组，两个都做过就是两项；UI 只负责把它画成角标。
+- `unit_view.gd` / `unit_tile.gd` 二选一即可（实作用的是 `unit_tile.gd`，一个 Control 自己 `_draw()`）。
+
+### 46.7 §37.8 / §37.9 回合与结算 / 动画：实作补充
+
+- **`turn_bar.gd` / `result_panel.gd` 可以并进 `battle_screen.gd`**（实作就是这么干的），前提是
+  `turn_controller.gd` 的逻辑仍然独立、可测。§37.8 的交付物列的是"职责"，不是"必须一文件一职责"。
+- **`TurnController` 必须记住自己绑定的是哪一局**：加 `var _battle_ref: Battle = null` 和
+  `_sync(battle)`，换了一局就复位 `_state = STATE_PLAYER`。否则「再来一局」之后控制器还停在 `game_over`，
+  新局一步都点不动。
+- **`next_action()` 要有步数上限**（`MAX_STEPS_PER_TURN := 200`），超了就强制回 `player_turn`。
+- **`fx.gd` 四个入口全部同步返回 `bool`，内部绝不 `await`**。`play_turn_banner(text)` 的 `text` **不要标类型**
+  （批量调用会传 `null`，标 `String` 会抛转换错），内部 `_last_text = "" if text == null else str(text)`。
+- 动画顺序铁律（§37.9 坑 1 的具体写法）：**先改数据 → 再播动画**。所以 `battle_screen` 里是
+  `battle.play_card(...)` 成功之后才 `fx.play_*`，绝不让动画回调去改数据。
+
+### 46.8 §37.12 / §37.13 存档：实作补充
+
+`SaveSystem` 全体 `static func`，常量与键：
+
+```gdscript
+const SAVE_VERSION := 1
+const SAVE_DIR := "user://saves/"          # slot_path(n) = user://saves/slot<n>.json
+const REQUIRED_KEYS := ["turn","energy","player_hq_hp","enemy_hq_hp","hand","deck"]
+const INT_KEYS := ["version","turn","energy","max_energy","player_hq_hp","enemy_hq_hp"]
+```
+
+**必须做的 `_normalize()`**：`JSON.parse_string` 会把所有数字读成 `float`，而 `save_test` 第 1 条
+用 `str(a) != str(b)` 做深比较，于是 `str(3) == "3"` 但 `str(3.0) == "3.0"`，报出
+「turn 3≠3.0；energy 4≠4.0；player_hq_hp 18≠18.0」这种看起来像测试写错了、其实是存档格式问题的红。
+`load_game()` 返回前按 `INT_KEYS` 逐个 `int()` 回来。
+
+**坏档兜底**：`JSON.parse_string` 返回 null → 把原文件改名 `*.bad`（**不要删**，玩家可能想要回）→ 返回空字典。
+**高版本存档**：`version > SAVE_VERSION` 时返回空字典且**不动原文件**（玩家可能只是装错了版本）。
+
+### 46.9 §37.10 / §37.11 菜单与设置：实作补充
+
+- **主场景直接用 `scenes/main_menu.tscn`，不要另建 `scenes/main.tscn`**（§37.1 早期写的是 `main.tscn` +
+  `main_screen.gd`，实作证明多这一层只会多一次"启动黑屏一帧"的调试）。
+  `project.godot` 里 `run/main_scene="res://scenes/main_menu.tscn"`。
+- **关卡选择必须真的影响对局**（实作时用户报的第三个 bug：「三个选定的对手和没选是一样的」）：
+  `menu_screen` 选完写 `GameState.selected_level`，`battle_screen._new_battle()` **必须读它**。
+  光写不读 = 三个对手一模一样。实作时 `battle_screen` 里连一处 `GameState` 都没有，敌人是硬编码的
+  `{"id":"enemy", "hp":9999}` + `enemy_deck.json`（而那份牌组与 `player_deck.json` **逐字相同**）。
+- 要做出三个真对手，`data/tables/enemies.json` 的每个条目需要加两个字段：
+  `"deck": "res://data/decks/enemy_xxx.json"` 与 `"hq": "hq_xxx"`；`battle_screen` 用
+  `DataLoader.load_json(ENEMIES_PATH)` **读原始 JSON**（不要 `load_enemies()`——它返回 `Unit`，
+  而 `deck` / `hq` 是关卡配置不是单位属性），按 `GameState.selected_level` 取下标，越界回落 0。
+  **加了这两个字段要同步改**：`tools/validate_data.gd` 的 `_check_enemies`（现在不校验这两个键）
+  与 `tests/data_test.gd:112`（断言 `enemies.size() == 3`）、`:116`（断言 `enemies[0].display_name == "史莱姆"`）。
+- **设置走 `ConfigFile` + `user://settings.cfg`**，不建单例、不用 `@onready`；`Settings` 是 `RefCounted`，
+  谁要读谁 `new()` 一次 `load()`。语言下拉先只有「简体中文」，非法值回落默认，不写坏配置。
+
+### 46.10 ⚠ M1 遗留：`player` / `enemies` 的真实身份（**这一条最容易理解错**）
+
+> 用户原话（2026-12-03）：「我怎么感觉你把 M1 的测试方式和现在的游戏方式搞混了，M1 时只有单位没有阵线等概念，
+> 所以才会出现单个单位对战的情况，为了测试不红还有一些残余的函数没删，建议你重新阅读 doc 里的各个内容并重新理解一下项目。」
+
+**M1 是"测试台"，不是玩法**（`docs/game-design.md:10-15`：M1 无战线、单目标、敌人是木桩）。
+M2 才加部署 / 战线 / 移动 / 行动花费。所以 `Battle` 里下面这些东西**是 M1 时代的测试台骨架，不是成品规则**：
+
+| 成员 | 位置 | 真实身份 |
+|---|---|---|
+| `var player: Unit` | `src/core/battle.gd:20` | M1 的"玩家木桩"。**成品里玩家的实体是棋盘上的总部**（`board.PLAYER_HQ`），`player` 只剩一个 `display_name` 和一个非 null 的靶子 |
+| `var enemies: Array[Unit]` | `battle.gd:21` | M1 的"敌人木桩列表"。**成品里敌人是棋盘上的单位和敌方总部** |
+| `func alive_enemies()` | `battle.gd:111-116` | **全工程零调用点**。典型的"为了测试不红留的残余" |
+| `play_card` 里的 `var legacy = enemies.has(target) or target == player` | `battle.gd:625` | M1「单目标打木桩」的兼容分支：M1 时代目标是 `player` / `enemies[i]`，M2 之后目标一律在棋盘上 |
+| `_enemy_names()` | `battle.gd:830` | 只为开局日志用 |
+
+**M4 期间怎么处理（三条明确规矩）**：
+
+1. **core 里一律不删**。`tests/battle_m1_smoke_test.gd`（54 项）、`tests/battle_m2_test.gd`（63 项）、
+   `keywords_test` / `effect_test` / `ai_order_test` **大量**用 `b.player` / `b.enemies[0]` 当靶子和
+   当 `play_card` 的第二参数。删了就是几十份测试一起红。清理是 M5 之后的事（要连测试一起重写）。
+2. **UI 里一律不读**。`preflight` 第 `[9]` 项的禁止清单里就有 `.player` / `.enemies`——
+   `Select-String -Path src\ui\*.gd -Pattern 'battle\.(hand|deck|discard|board|energy|player|enemies)\b'`
+   必须为空。UI 要看"棋盘上敌方有哪些单位"，用 core 的公开方法 `units_on_board("enemy")`（已加），
+   不要去摸 `battle.board`、更不要摸 `battle.enemies`。
+3. **`play_card(card, target)` 对单位卡也要求 `target != null`**。这是 M1 留下的签名债：
+   单位卡其实不需要目标，但函数开头 `if card == null or target == null: return false` 会拦。
+   **UI 侧的正确写法是 `battle.play_card(card, battle.units_on_board("player")[0] if ...)` 太丑**，
+   实作时用的是 `battle.play_card(card, battle.player)`（借那个 M1 木桩当"占位目标"）。
+   这是**唯一允许 UI 碰 `battle.player` 的地方**，且必须加注释说明原因；
+   更干净的做法是 core 加 `play_unit_card(card) -> bool` 包装（M4 允许"新增公开接口"，不允许改语义）。
+
+**一句话总结**：`player` / `enemies` 是给**旧测试**用的靶子，不是"第二个玩家"。
+看到 `enemies.has(target)` 这种代码不要以为是漏改的 bug，它是 M1 兼容分支，M4 阶段按上面三条规矩绕开。
+
+### 46.11 验收脚本的三个"假绿"（已修，**别退回去**）
+
+`tools/ui_check.ps1` 原本有三处会让**红的判成绿的**（比判错更危险：闸门失效，M4 全程绿灯但其实全崩）：
+
+| # | 假绿 | 根因 | 修法 |
+|---|---|---|---|
+| 1 | `Start-Process -PassThru -NoNewWindow` 之后 `$p.ExitCode` 在本环境是 `$null`（即使 `HasExited = $true`） | `return $p.ExitCode` 把 `$null` 当 0，所有红基线被判 `[PASS]` | `if ($null -eq $p.ExitCode) { return -1 }` + **判据改成看日志内容**（`[FONT OK]` / `Failed to load main scene` / `SCRIPT ERROR`），不靠 rc |
+| 2 | `printerr()` 全走 stderr，`.err` 日志没并回主日志 | 脚本报错在 `.err` 里，主日志干净 → 判 PASS | 调用后先 `[IO.File]::AppendAllText($Log, $err)` 再删 `.err` |
+| 3 | `save_*_test.gd` / `settings_*_test.gd` 的 glob | `save_test.gd` 里 `save` 与 `test` 之间**没有下划线**，`save_*_test` 匹配不到 → 这两份永远不进统计 | 改成 `save*_test.gd` / `settings*_test.gd` |
+
+**本轮另外修掉的一处误判（顺手，不算假绿）**：`ui_check.ps1` 第 `[3]` 项原来只把 `card_view.gd` 列进白名单，
+但 `src/ui/ui_theme.gd` 里有两处中文 —— `font_health()` 的 `f.has_char("中".unicode_at(0))` 与它的诊断文案
+「字体 X 不含中文字形」。`ui_theme.gd` 是**已交付**的基座（commit `1847bc3`，学员不许重写），
+而那两处是**开发者诊断信息**、不是「该从 data/ 读却没读」的游戏数据，所以按本项禁令的本意豁免。
+白名单已改成 `@("card_view.gd", "ui_theme.gd")`。**这不是放宽标准**：以后新写的 UI 文件照样一个字都不许有中文。
+（也可以反过来做：把 `ui_theme.gd` 的诊断文案改成 ASCII —— M4 实作副本里就是这么做的，两种都行，
+但**必须选一种**，否则 `ui_check` 在 M4 开工第一天就是红的。）
+
+**同一套假绿在 `tools/ui_smoke.bat` 里也有一份**（它把 `tests/pending/` 的红基线算进 failed → M4 全程恒
+exit 1，闸门同样失效）。已改成与 `run_tests.bat` PART 1.5 同口径：pending 只报告不判红，并区分
+`[READY]`（0 失败且 0 脚本错误）/ `[DANGER]` / `[COVERAGE]`（项数不符）。
+
+**自查命令**（改完验收脚本务必跑一遍）：
+
+```powershell
+$env:GODOT='C:\Users\LD\Desktop\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe'
+powershell -File tools\ui_check.ps1     # 期望 [UI CHECK PASS]
+cmd /c tools\ui_smoke.bat               # 期望退出码 0
+```
+
+### 46.12 M4.0 场景与窗口：实作补充
+
+`project.godot` 要补的最小内容（**顺序无关，但 `[display]` 三行一个都不能少**）：
+
+```ini
+[application]
+run/main_scene="res://scenes/main_menu.tscn"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+```
+
+- `stretch/mode="canvas_items"` + `aspect="keep"` 是**唯一能让 1280×800 的布局在任意窗口尺寸下
+  等比缩放**的组合；不加就是"窗口一大，控件全挤左上角"。
+- 三个 `.tscn` 都可以手写成"单节点 Control + ext_resource 挂脚本"，十几行，不用开编辑器。
+  **`uid://` 必须写**（`uid://cbattlescene0001` / `uid://cmenuscene0001` / `uid://csettingsscene0001`，
+  末尾 4 位数字，Godot 才认）；`ext_resource` 的 `path` 与 `uid` 要同时给。
+- **不要用 `--headless` 截图**：`root.get_texture().get_image()` 在 headless 下拿不到像素，
+  存出来是全黑。截图脚本 `tools/screenshot.gd` 必须**不带** `--headless` 跑，
+  用 `--scene res://scenes/battle.tscn --out logs/x.png --frames 30` 这种形式。
+
+### 46.13 实作规模参考（让你估时间有个准）
+
+实作副本相对本工作区新增/修改的量（**仅供参考，不是要求你写一样多**）：
+
+| 目录 | 新增 | 改 |
+|---|---|---|
+| `src/core/` | `effect_engine.gd`(~190 行)、`save_system.gd`(~180 行) | `battle.gd` 17.5K→33K、`unit.gd`、`board.gd`、`data_loader.gd` |
+| `src/ui/` | 16 个 `.gd`（约 2400 行）：`board_layout` / 四个 controller / `fx` / `unit_tile` / `board_view` / `hand_view` / `battle_screen`(550 行) / `menu_screen` / `settings_screen` / `main_menu` / `settings` / `ui_text` / `game_state` | `hand_view` 的缩放、`ui_theme` 的报错文案 |
+| `data/` | `tables/ui_text.json`（34 条文案） | `enemies.json` 加 `deck`/`hq` 两字段 |
+| `scenes/` | 3 个 `.tscn` | — |
+| `tools/` | `play_smoke.gd`（模拟点击端到端）、`screenshot.gd` | `ui_check.ps1` 三个假绿 |
+| `tests/` | 12 份 M4 测试从 `pending/` 迁出并订正 `EXPECTED_CHECKS` | — |
+
+**实作总耗时**约是 §37.0 表估的 15–22 h 的 **1.3–1.5 倍**，多出来的部分主要是：
+`battle_screen` 这一层的接线（约 550 行，规格里只写了"battle_screen.gd"五个字）、
+手牌缩放的像素级调试、以及上面 §46.1 那十条坑各踩一遍的时间。
+**所以 §37.0 的预计用时建议整体上浮 1.4 倍来排期**，不要按原表压时间。
