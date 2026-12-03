@@ -6,15 +6,21 @@
 > **M3 剩余三块（M3.8a AI 指令卡 / M3.8 平衡 / M3.9 收尾）的作业单已全部写好在 [§43](#s43)。**
 > 现在不用读 §43，做到那一步再回来。
 >
+> **新增可选支线 [§47](#s47)（元素反应表改七圣召唤 v4）**：用户 2026-12-03 拍板要改，
+> 但**不打断当前 §42 元素盾的进度** —— §42 做完哪一步想做就插进来做，43 项红基线已经就位。
+> 它和 §42 不冲突（§42 动 `unit.gd` + `damage.gd` 的盾层，§47 动 `reactions.json` + `damage.gd` 的倍率 +
+> `battle.gd` 的 `_apply_aura`），但**两边都动 `damage.gd`**，所以别同时开工两块。
+>
 > **本文件怎么读**（按顺序，读完前一站再往下）：
 >
 > | 站 | 内容 | 什么时候读 |
 > |---|---|---|
-> | 1 | 开头到 `## 37.` 之前：当前状态 / 进度总览 / 已完成块索引 / **跨块硬规矩 14 条** | 每次开工前 |
+> | 1 | 开头到 `## 37.` 之前：当前状态 / 进度总览 / 已完成块索引 / **跨块硬规矩 16 条** | 每次开工前 |
 > | 2 | **§42**：当前块全部细节（这是唯一要你现在读的正文） | 现在 |
 > | 3 | **§43**：M3 收尾三块的全部作业单（含 M3.8a 的三条规格修正、平衡判据改写） | §42 做完后 |
 > | 4 | **§46**：M4 实作复盘（10 条坑 / 项数订正表 / 每块补充 / **M1 遗留到底是什么**） | **M4 开工前第一件事** |
 > | 5 | §37–§38 + §44：M4 总览、通用规矩、13 块细化规格 | M4 开工时，配合 §46 一起读 |
+> | 6 | **§47**：元素反应表改七圣召唤 v4（**可选支线**，43 项红基线已就位） | 什么时候想做就做，见下 |
 >
 > §39–§41 是刚完成的三个块，只留结论（细节在 git 历史与 `docs/HANDOFF-2026-11-23.md`）。
 > §1–§36 是已完成块，已折叠成索引表。
@@ -31,10 +37,11 @@
 | 主套 | **20 个测试文件 / 560 项全绿**（`run_tests.bat`，PART 1 + PART 1.5 + PART 2） |
 | 红基线 ① | **`tests/pending/elemental_shield_test.gd`**：全绿时应执行 **58 项**，当前 **19 红**（Godot 口径 `共 29 项检查`、`run_tests` 口径 `30 checks / 19 failed`，两者恒差 1，见 §42.16）—— 这 19 条红就是 §42 的进度条，见 §42.14 |
 | 红基线 ② | **`tests/pending/ai_order_test.gd`**：全绿时应执行 **20 项**，当前 **7 红**（`共 14 项检查` / `15 checks / 7 failed`）—— 这 7 条红是 §43.A 的进度条 |
+| 红基线 ③ | **`tests/pending/reaction_tcg_test.gd`**：全绿时应执行 **43 项**，当前 **24 红**（`CHECKS=43 FAILS=24`）—— 这 24 条红是 **§47（反应表改七圣召唤 v4）** 的进度条 |
 | 已完成 | M1 · M2 · P1 · P2 · M3.1 · M3.2 · M3.3 · M3.3b · M3.4（前置 + 卡池）· M3.5 · M3.6 · M3.7 |
 | **当前块** | **魔物元素盾（§42）** —— 独立吸收层，不是免疫；被反应按系数削、物理少量削、同属性不削、破盾 3 回合重生 |
 | **现在做** | [**第 1 步：`unit.gd` 数据结构 + 三个谓词**](#s4216-step1)（第 0 步已完成） |
-| 之后 | M3.8a（§43.A）→ M3.8 平衡（§43.B）→ M3.9 tag v0.3（§43.C）→ M4 十三块（§37 + §44） |
+| 之后 | **§47 反应表 v4（可选支线，§44 之前插队）** → M3.8a（§43.A）→ M3.8 平衡（§43.B）→ M3.9 tag v0.3（§43.C）→ M4 十三块（§37 + §44） |
 | 卡池 | 20 种 / 展开 68 张；每张卡有独立 `limit`（缺省 4） |
 
 ## 进度总览
@@ -53,6 +60,7 @@
 | 30 | M3.8a AI 打指令卡（§43.A） | 3 | ★★★ | `ai_order_test` **20 项**（红基线已就位：`14 checks / 7 failed`）+ 10 seed 对照 | [ ] |
 | 31 | M3.8 平衡（§43.B，前置是先手补偿） | 4 | ★★★ | `docs/balance-report.md` + §43.B.0 镜像对局结论（先手侧只有 0%/100% 两值） | [ ] |
 | 32 | M3.9 收尾 tag v0.3（§43.C） | 1 | ★ | 主套 **22 文件 / 641 项** + README + HANDOFF + issue 全关 + tag 已推 | [ ] |
+| 32b | **元素反应表改七圣召唤 v4**（§47，用户 2026-12-03 拍板） | 1 | ★★★ | `reaction_tcg_test` **43 项**（红基线已就位：`43 / 24`）+ 主套 6 份测试订正 | [ ] |
 | 33–45 | **M4.0–M4.9b 十三块**（§37，验收补全见 §44） | 30 | ★–★★★ | 各自 `ui_*_test.gd` + `tools/ui_check.ps1` | [ ] |
 
 **完成列**：`[x]` 已完成并提交 / `[~]` 进行中 / `[ ]` 未开始。
@@ -108,6 +116,8 @@ M3.4/M3.5/M3.6 的详细评审与红绿指纹分别在 §39.6–§39.9 / §40.10
 12. **所有跑 Godot 的入口都有 90 s 墙钟超时**（`run_tests.bat` / `check.bat` / CI）。`[HUNG]` = 没跑完无裁决，`[PENDING]` = 跑完了但有 N 红，两者别混。
 13. **每个测试文件末尾自校验 `EXPECTED_CHECKS`**：漏跑几条也会「全绿」，项数校验是唯一防线。改断言必须同步改这个数。
 14. **`deck_build_test` 的 `.log.err` 非空是正常的**（它故意造非法输入触发 `push_error`）。判红只看 `[FAIL]` / `SCRIPT ERROR` / 退出码。
+15. **改既有测试只有两种正当理由**：①规格变了（如 §47 把反应表换成七圣召唤，主套里写死倍率的断言必须跟着改，这是**唯一**允许的批量改断言场合）；②测试写错了。**「让测试变绿」本身不是理由** —— 那叫刷分不叫修 bug。改完必须在提交信息里写清是哪种理由。
+16. **`_apply_aura()` 的签名在 §47 会从 3 参变 4 参**。任何测试/工具里**别直接调它**，用 `b.call("_apply_aura", ...)`；直接调在签名还没改时是 `Parse Error`（整个文件 0 项检查），改之后忘了改调用点是 `Invalid call ... Expected 3 arguments`（打断 `_initialize` → `[HUNG]`）。**改签名同时 grep 全仓调用点**：`src/core/battle.gd` 内 3 处 + `tests/aura_v3_test.gd` 若干 + `tests/pending/effect_test.gd`。
 
 ---
 
@@ -3026,3 +3036,182 @@ window/stretch/aspect="keep"
 `battle_screen` 这一层的接线（约 550 行，规格里只写了"battle_screen.gd"五个字）、
 手牌缩放的像素级调试、以及上面 §46.1 那十条坑各踩一遍的时间。
 **所以 §37.0 的预计用时建议整体上浮 1.4 倍来排期**，不要按原表压时间。
+
+## 47. 元素反应表改为「七圣召唤」（v4，取消倍率）· 2026-12-03 立项 {#s47}
+
+> 规格正文在 `docs/element-reactions.md`（已升到 v4）。本节只讲**怎么做、怎么验、会踩什么坑**。
+
+### 47.0 为什么做这一块（决策记录，别跳过）
+
+原 v3 表是**混合体**：蒸发/融化走原神本体的**倍率**（火打水 1.5、水打火 2.0，有方向、吃攻击力），
+超载/超导/扩散走**固定值**（+2 / +1，与攻击力无关）。同一个卡池里并存两种成长曲线，
+结果是高攻单位的反应收益越到后期越离谱，平衡表根本排不出来。
+
+2026-12-03 用户拍板（原话）：「B，然后A」——即：
+
+- **B. 完全照抄七圣召唤（Genshin TCG）反应表**：没有任何倍率，蒸发/融化也改固定 **+2** 且与附着顺序无关；
+  结晶 **+1** 护盾；超导/感电/扩散改成「对目标所在线的其它单位各 1 点穿透」。主伤害永远等于基础值。
+- **A. 副本先跑通，主工作区只写规格 + 红基线**（不在主工作区动代码，避免打碎 560 项绿基线）。
+
+参考实现在 `github.com/CoIumblna/reaction-card-battler-m4-preview`（commit `faf5d90`），
+**可以对照，但不要抄** —— 那条线是 M4 预览版代码，和你手上的 M3 教学线结构不同（它的 `_apply_aura` 已经被
+M4 的重构动过）。本节的六步是按**本工作区 HEAD 的真实代码**写的。
+
+**与七圣召唤不一致、本作故意保留的三处**（改之前先想清楚为什么不同）：
+
+1. **`consume` 元素量** —— 七圣召唤没有元素量概念，本作保留 v3 的多槽附着规则。
+2. **感电/冻结仍是共存型**（`consume: 0`，两槽都留、只挂状态）。七圣召唤里它们会消耗附着。
+3. **`type` 字段只用于分类与元素盾系数表**，代码一律按 `effects[].kind` 分发。别再让 `type` 影响伤害。
+
+### 47.1 目标产物（四个文件 + 六份测试）
+
+| 文件 | 改什么 |
+|---|---|
+| `data/tables/reactions.json` | `schema_version` 3.0 → **4.0**；删光 `multiplier_by_attacker`；`effects` 改成下表的固定值；扩散/超导的 `damage` 加 `"scope": "standby"`；结晶 `shield` 2.0 → **1.0**；超导删掉 `defense_down` |
+| `src/core/damage.gd` | `compute()` 不再乘倍率（`multiplier` 变量保留恒 1.0，只为兼容旧调用方） |
+| `src/core/battle.gd` | `_apply_aura()` 加第 4 参 `source`，结算 `damage`/`shield`/`heal` 三种 kind；新增 `_damage_standby()` 处理穿透波及 |
+| `tests/pending/reaction_tcg_test.gd` | **已就位**（43 项红基线），做完第 6 步移进 `tests/` |
+| 主套 6 份测试 | `damage` / `aura_v3` / `battle_m1_smoke` / `data` / `order` / `combat` 里的倍率断言要改（见 §47.5 第 5 步） |
+
+### 47.2 数据契约：v4 全表（照抄这张表，别自己发挥）
+
+| 键 | 名称 | consume | effects |
+|---|---|---|---|
+| `fire+water` | 蒸发 | 1.0 | `[{kind:"damage", value:2.0}]` |
+| `fire+ice` | 融化 | 1.0 | `[{kind:"damage", value:2.0}]` |
+| `fire+lightning` | 超载 | 1.0 | `[{kind:"damage", value:2.0}]` |
+| `lightning+water` | 感电 | **0.0** | `[{kind:"damage", value:1.0, scope:"standby"}, {kind:"status", id:"shock", duration:2.0}]` |
+| `ice+water` | 冻结 | **0.0** | `[{kind:"status", id:"immobilized", duration:1.0}]` |
+| `ice+lightning` | 超导 | 1.0 | `[{kind:"damage", value:1.0, scope:"standby"}]` ← **删掉 defense_down** |
+| `wind+fire` / `wind+water` / `wind+lightning` / `wind+ice` | 扩散 | 1.0 | `[{kind:"damage", value:1.0, scope:"standby"}]` |
+| `geo+fire` / `geo+water` / `geo+lightning` / `geo+ice` | 结晶 | 1.0 | `[{kind:"shield", value:1.0}]` ← 原 2.0 |
+
+`"scope"` 的语义（**这条是本作发明的，七圣召唤里没有这个字段**）：
+
+- **缺省** = 打在被击中的那个目标身上（走 `take_damage`，正常吃护盾/减伤）
+- **`"standby"`** = 打被击中单位**所在那条线**的其它友方单位（不含它自己、不含总部）——
+  这就是七圣召唤「对备战角色各 1 点」在本作三条线结构下的映射；**穿透**，直接扣 `hp`，不吃 `Unit.shield`、不吃减伤。
+
+`_note` 里要把这三条（保留 consume / 共存型 / type 只做分类）和 `scope` 语义写清楚，
+否则下一个人接手会以为 `standby` 是拼错的。
+
+### 47.3 接口清单（签名定稿，照着写）
+
+```gdscript
+# src/core/damage.gd —— 纯函数，不改状态
+# 返回值字典的键与 v3 完全一致，multiplier 保留但恒 1.0
+static func compute(base_power: int, element: String, target: Unit, table: ReactionTable) -> Dictionary
+
+# src/core/battle.gd
+# 第 4 参是**新增的可选**参数：施加元素的那一方（攻击者 / 出牌者）。
+# 为什么必须传：结晶盾要加在施法方身上，而不是被打的目标身上。
+func _apply_aura(target: Unit, element: String, amount: float, source: Unit = null) -> void
+
+# 新增私有方法：处理 scope == "standby" 的穿透波及
+func _damage_standby(hit_unit: Unit, amount: int, reaction_name: String) -> void
+```
+
+三个调用点要一起改（漏一个就有反应不结算）：
+
+| 调用点 | 现状 | 要改成 |
+|---|---|---|
+| `play_card()` 的 `"damage"` 分支 | `_apply_aura(target,card.element,card.aura_amount)` | `_apply_aura(target,card.element,card.aura_amount,_hq_of("player"))` |
+| `attack_unit()` 主伤害 | `_apply_aura(target,attacker.element,1.0)` | `_apply_aura(target,attacker.element,1.0,attacker)` |
+| `attack_unit()` 反击 | `_apply_aura(attacker,target.element,1.0)` | `_apply_aura(attacker,target.element,1.0,target)` |
+
+**为什么施法方用 `_hq_of("player")`**：指令卡没有「单位」作为载体，护盾只能落在玩家实体上；
+本作的玩家实体就是 `board.PLAYER_HQ`。别改成 `player`（那是 M1 木桩，见 §46.10）。
+
+### 47.4 验收表（`reaction_tcg_test.gd` 共 43 项，七段）
+
+| 段 | 内容 | 项数 |
+|---|---|---|
+| [1] | 数据契约：无 `multiplier_by_attacker`、蒸发/融化/超载 +2、结晶 +1、扩散与超导带 `scope:"standby"`、超导无 `defense_down` | 13 |
+| [2] | 主伤害恒等于基础值（火打水 / 水打火 / 火打冰 / 冰打火 / 超载 五种方向各一条） | 5 |
+| [3] | `_apply_aura` 真的结算 `damage`（蒸发/超载/融化各扣 2；无反应不掉血） | 4 |
+| [4] | `scope:"standby"` 穿透：波及同线 B/C、不打自己、无视 `Unit.shield`、超载不扩散 | 7 |
+| [5] | 结晶护盾加在**施法方** | 2 |
+| [6] | 真实出牌路径端到端：雷击打火附着 = 5 + 2 = 7、战报有「超载」、火槽被 consume 清空 | 4 |
+| [7] | 老契约不破：`table == null` 不崩、免疫时伤害 0 且不反应、同元素不反应、蒸发 consume 1U、感电 consume 0 | 8 |
+
+### 47.5 六步作业 {#s475}（**每一步都给实测判据，只盯失败数**）
+
+判据来源：教练侧在 `_ref_tcg_steps`（基于 `3305824` 的干净 worktree）上逐步实测。
+`reaction_tcg_test` 的 `EXPECTED_CHECKS` 全程恒 **43**（红基线设计成「项数不随进度抖动」）。
+
+| 步 | 做什么 | `reaction_tcg` 判据 | 主套状态 |
+|---|---|---|---|
+| 0 | 什么都不做（起点） | `CHECKS=43 FAILS=24` | 20 文件 560 项全绿 |
+| **1** | 改 `data/tables/reactions.json` 到 v4（§47.2 全表） | **`43 / 10`** | **6 文件 11 红**：`damage 3`、`aura_v3 3`、`battle_m1_smoke 1`、`data 2`、`order 1`、`combat 1` |
+| **2** | 改 `damage.gd`：`compute()` 不再乘倍率 | **`43 / 10`**（不变） | 同第 1 步 11 红 |
+| **3** | 改 `battle.gd`：`_apply_aura` 加第 4 参 + 结算 `damage`/`shield`/`heal`（**先不做 standby**） | **`43 / 5`** | `combat` 转绿；`order` 变 2 红 → **5 文件 11 红**：`damage 3`、`aura_v3 3`、`battle_m1_smoke 1`、`data 2`、`order 2` |
+| **4** | 加 `_damage_standby()`，`damage` kind 在 `scope=="standby"` 时改调它 | **`43 / 0` PASS** | 仍是 5 文件 10 红（`order` 回到 1） |
+| **5** | 改主套 6 份测试的倍率断言（见下） | 43/0 保持 | **20 文件 560 项全绿** |
+| **6** | `git mv tests/pending/reaction_tcg_test.gd tests/`，`EXPECTED_CHECKS` 不变 | — | **21 文件 606 项全绿**；`preflight` PASS |
+
+**第 5 步要改的六处**（这是**唯一**允许改既有测试的场合，因为是规格变更不是 bug）：
+
+| 文件 | 位置 | 改成 |
+|---|---|---|
+| `tests/damage_test.gd` | `[D2]` / `[D3]` / `[D4]` | 主伤害断言 `15`→`10`、`20`→`10`、`7`→`5`；`[D4]` 改成「基础值就是基础值」，再加一条 `effects[0].value == 2`。`EXPECTED_CHECKS` 23 → **25** |
+| `tests/aura_v3_test.gd` | `[5]` 两处 | `15`→`10`、`20`→`10`；`[5]` 的标题「反应消耗：蒸发倍率」→「主伤害不变」 |
+| `tests/aura_v3_test.gd` | 超导那段 | `_check(has_debuff, "超导带 defense_down")` → `_check(not has_debuff, "v4 超导不再带 defense_down")` |
+| `tests/battle_m1_smoke_test.gd` | 反应伤害那条 | `15` → `10` |
+| `tests/data_test.gd` | 蒸发 multiplier 两条 | 换成「没有 `multiplier_by_attacker`」+「`effects` 有 1 条且 value = 2」。`EXPECTED_CHECKS` 46 → **47** |
+| `tests/order_test.gd` | 火打水 `foe2.hp` | `1` → `2`（6 主伤害 + 2 附加 = 8，10-8=2） |
+| `tests/combat_test.gd` | `def.hp == 4`「4 × 1.5 = 6」 | **不用改** —— 它在第 3 步后自己转绿（主伤害 4 + 蒸发 2 = 6，正好还是 4） |
+
+**第 5 步之后主套项数账**：`560 + 2(damage) + 1(data) = 563`；再把 `reaction_tcg_test` 43 项并入 → **606**。
+
+### 47.6 反假绿（实测，五组里挑两组，每组都要还原）
+
+这两组是在 `_ref_tcg`（已实现的工作区）上做的，改一行、跑一次、还原：
+
+| 变异 | 结果 | 说明 |
+|---|---|---|
+| `_damage_standby` 里 `u.hp = max(0, u.hp - amount)` → `u.take_damage(amount)` | **`43 / 2`** | 被 `Unit.shield` 吃掉 → 「穿透无视护盾」和另一条一起红。**这就是为什么穿透必须直接扣 hp** |
+| `_apply_aura` 里 `owner_of_effect.shield += int(val)` → `target.shield += int(val)` | **`43 / 2`** | 护盾加到被打的目标身上 → [5] 两条都红 |
+
+还原后必须回到 `43 / 0`。**如果某组变异跑完还是 `43 / 0`，说明那条断言写空了，去补。**
+
+### 47.7 六个坑
+
+1. **红基线的项数必须恒定**。第一版 `[1]` 数据契约段写成「`effects` 有 1 条就查 value」，
+   于是「数据还没换」时少跑 2 条 → `CHECKS` 在 42/43 之间抖，实现到一半的红基线根本对不上
+   `EXPECTED_CHECKS`，红得莫名其妙。**修法**：断言一律先取数组尺寸再无条件比较，
+   越界也不要跳过（`_fx(act, i)` 越界返回空字典，断言照样跑）。
+2. **`_apply_aura` 的签名会变**，所以测试里**不能直接调**它 —— 直接调在签名没改时是
+   `Parse Error: Too many arguments`，整个文件 0 项检查（比红基线更糟）。
+   用 `b.call("_apply_aura", ...)` 动态调用；实参个数不对时抛的是运行时 `SCRIPT ERROR`，
+   会打断 `_initialize` → `run_tests` 报 **[HUNG]** 而不是 `[PENDING]`。
+   所以 [5] 段先 `_need(b, "_damage_standby", "[5]")` 当门卫，**门卫不计数**。
+3. **`_damage_standby` 必须跳过 HQ 和自己的 owner 判断**：`board.units_in(line)` 会返回 HQ 和对方单位，
+   漏判就会出现「扩散把总部打了」「扩散打敌人」。三条判定缺一不可：
+   `u == null or u == hit_unit or u.is_hq` → `continue`；`u.owner != hit_unit.owner` → `continue`。
+4. **`pos.is_empty()` 的分支不能省** —— M1 木桩（`tests/damage_test.gd` 那种不在棋盘上的 `_target()`）
+   没有位置，此时 fallback 成打目标自己。省掉这行，`damage_test` 会崩。
+5. **改完 `reactions.json` 立刻跑 `tools/validate_data.gd`** —— 它会查 `effects[].kind` 是否合法、
+   `card_id` 是否存在，但**查不出 `scope` 拼错**（那是新增的可选键）。`scope` 拼错的表现是
+   「AOE 变成单体」，只有 `reaction_tcg_test` [4] 能抓到。
+6. **`combat_test` 的「4 × 1.5 = 6」是一条会自己转绿的断言**（见 §47.5 表）。别看到它第 1 步红了
+   就去改文案 —— 第 3 步它会自己绿，改了就白改。
+
+### 47.8 平衡影响（实测）
+
+`tools/balance_sim.gd --games 100`：
+
+| | 玩家胜率 | 平均回合 | RUNNING |
+|---|---|---|---|
+| v3（HEAD `3305824`） | 45.0% | 13.4 | 0.0% |
+| v4（参考实现） | **48.0%** | **13.5** | 0.0% |
+
+都在验收带（45–60% / 8–20 / <1%）内，**平衡表不用重排**。
+但要注意 `先手侧胜率 100%` 那条老结论不变（镜像对局下先手只有 0%/100% 两值，见 §43.B.0）。
+
+**手感上的真实变化**（这个比数字重要，回答"为什么我觉得变弱了"）：
+
+- 高攻单位被**削弱**：10 攻打水附着，v3 是 20，v4 是 12。
+- 低攻单位被**加强**：2 攻打水附着，v3 是 3（向下取整），v4 是 4。
+- 蒸发不再有方向优势（水打火和火打水同值），**元素克制关系只剩"能不能反应"，不再有"哪一个方向更疼"**。
+- 超载的相对地位上升：它本来就是 +2，现在和蒸发平级，而且没有方向限制。
+

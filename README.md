@@ -8,7 +8,7 @@
 > 项目计划见 [项目计划_知识储备与行动大纲.md](项目计划_知识储备与行动大纲.md)。
 
 当前状态：**M1 / M2 / P1（E7a）/ P2（E7b）/ M3.1 / M3.2 / M3.3 / M3.3b / M3.5 / M3.7 / M3.4 前置块 / M3.4 卡池 20+ / M3.6 元素 v3 全部已完成**，
-主套 **20 个测试文件 560 项全绿**；`tests/pending/` 现有 **15 份红基线**（`effect_test`（§45 常态特效）、12 份 M4 验收 + `ai_order_test`、`elemental_shield_test` 两份待做作业）。
+主套 **20 个测试文件 560 项全绿**；`tests/pending/` 现有 **16 份红基线**（`effect_test`（§45 常态特效）、12 份 M4 验收 + `ai_order_test`、`elemental_shield_test` 两份待做作业 + `reaction_tcg_test`（§47 反应表 v4））。
 卡池从 **13 种 49 张 → 15 种 57 张 → 20 种 68 张**（2026-11-27 达标，四条验收全过）。
 当前任务：**魔物元素盾**（自带元素**吸收层**，不是免疫：由元素反应按系数削盾、物理攻击少量削、同属性一分不减、破盾 3 回合重生；`immunities` 静态免疫语义一个字不改）。作业单 = [docs/implementation-tasks.md **§42**](docs/implementation-tasks.md)，施工顺序见 §42.13，备课要点见 [HANDOFF §27](docs/HANDOFF-2026-11-23.md)。
 再往后：**M3.8a AI 打指令卡**（平衡调参的前置）→ M3.8 平衡调参 → M3.9 打 tag `v0.3`。
@@ -47,7 +47,7 @@ M3.4 前置块的规格、评审、红绿指纹与落地记录在 **§39**（§3
 | `tests/aura_v3_test.gd` | M3.6：元素多槽附着 v3（≤3 槽、duration、共存型反应） | 59 | 0 |
 | `tests/run_battle.gd` | 不是测试：手动跑一局看日志 | — | — |
 
-> 主套合计 **560 项 / 20 文件**，全部通过；`tests/pending/` 另有 15 份待做红基线（不计入 560）。
+> 主套合计 **560 项 / 20 文件**，全部通过；`tests/pending/` 另有 **16 份**待做红基线（不计入 560）。
 
 > `run_tests.bat` 和 CI 都是**自动发现** `tests/*_test.gd`（`tests/pending/` 不算），加测试文件不用改脚本。
 
@@ -175,12 +175,12 @@ reaction-card-battler/
 │   └── check_font.gd        # 中文字体体检
 ├── docs/
 │   ├── HANDOFF-2026-11-23.md    # ★ 接手必读：现状 / 纪律 / 每块的备课与落地
-│   ├── implementation-tasks.md  # ★ 每个文件要做啥、用什么手段、怎么验收（作业单与评审也在这里；§39 = M3.4 前置，§40 = M3.4 卡池，§41 = M3.6 元素 v3，§42 = 魔物元素盾）
+│   ├── implementation-tasks.md  # ★ 每个文件要做啥、用什么手段、怎么验收（作业单与评审也在这里；§39 = M3.4 前置，§40 = M3.4 卡池，§41 = M3.6 元素 v3，§42 = 魔物元素盾，§45 = 常态特效/总部/牌组构筑，§46 = M4 实作复盘，§47 = 反应表 v4）
 │   ├── brief-*.md               # 早期历史作业单（M3.5 / M3.7 / stat 系统；M3.4 已并入 implementation-tasks §39）
 │   ├── review-*.md              # 早期历史评审（M3.1 / E7b；M3.4 已并入 implementation-tasks §39.6）
 │   ├── game-design.md           # 玩法规格
 │   ├── kards-rules-reference.md # KARDS 原版规则（事实底稿）
-│   ├── element-reactions*.md    # 元素反应设计（v3 已落地 2026-11-27）
+│   ├── element-reactions*.md    # 元素反应设计（**v4 = 七圣召唤表**，2026-12-03 拍板；本工作区尚未实装，见 §47）
 │   ├── m3-scope.md / m4-plan.md # M3 / M4 规划
 │   ├── architecture.md          # 项目结构说明书
 │   └── adr/                     # 架构决策记录（001 数据驱动 / 002 M1 范围 / 004 ADR 系列）
@@ -198,7 +198,7 @@ reaction-card-battler/
 ├── src/ui/                  # 界面基座（M4 沿用）
 │   ├── ui_theme.gd          # 全局主题（中文字体 / 配色）
 │   └── card_view.gd         # 卡面组件（unit_maker 与 M4 手牌区共用）
-└── tests/                   # 20 个文件 560 项 + 15 份 pending 红基线
+└── tests/                   # 20 个文件 560 项 + 16 份 pending 红基线
     ├── data_test / unit_test / damage_test / board_test / combat_test
     ├── battle_m1_smoke_test / battle_m2_test / status_test / order_test
     ├── deck_test / opening_test / keywords_test / guard_test / unit_class_test
