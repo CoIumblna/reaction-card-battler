@@ -103,7 +103,7 @@ M3.4/M3.5/M3.6 的详细评审与红绿指纹分别在 §39.6–§39.9 / §40.10
 7. **`Board.HQ_SLOT := 0`**（支援线 0 号格是 HQ）。测试摆单位用 `index >= 1`，否则 `_settle_status` 判 `is_hq` 跳过、dot 不掉血。
 8. **`_settle_status()` 每回合末会 `tick_buffs()` + `tick_auras()`**，所以结算完 `duration` 已经少了 1 —— 断言别写「一点没变」。
 9. **`tests/pending/` 不在 git 里**，启用测试用 `Move-Item`（`git mv` 会报 `fatal: not under version control`）。
-10. **`[详细自检]` 项数看工作区脏不脏**：干净 = **14 项**，有未提交改动 = 13 项（第 [7] 节走 `Say-Info` 不计数）。
+10. **`[详细自检]` 项数看工作区脏不脏**：干净 = **16 项**，有未提交改动 = **15 项**（第 [7] 节的「工作区干净」走 `Say-Info` 不计数）。项数会随 `preflight.ps1` 长出新段而变，**别背数字，只认 `PASS` + `0 条提醒`**。
 11. **提交信息写文件 + `git commit -F`**；别用 `Out-File -Encoding utf8`（会加 BOM，subject 变 `\ufefffeat(core): ???`）。
 12. **所有跑 Godot 的入口都有 90 s 墙钟超时**（`run_tests.bat` / `check.bat` / CI）。`[HUNG]` = 没跑完无裁决，`[PENDING]` = 跑完了但有 N 红，两者别混。
 13. **每个测试文件末尾自校验 `EXPECTED_CHECKS`**：漏跑几条也会「全绿」，项数校验是唯一防线。改断言必须同步改这个数。
@@ -687,7 +687,7 @@ AI 会为了打一个被保护的 victim 白扔整个回合。M3.4 正在往卡�
 
 | 项 | 结果 |
 |---|---|
-| `run_tests.bat` | **ALL GREEN 19 file(s)**、`[详细自检] PASS（14 项）`、退出码 0 |
+| `run_tests.bat` | **ALL GREEN 19 file(s)**、`[详细自检] PASS（14 项，当时的项数；脚本后续长到 16）`、退出码 0 |
 | 主套 | **499 项 / 0 红** |
 | `validate_data` | PASS（15 种 / 57 张，两 deck 各 39） |
 | `balance_sim --games 200 --seed 1` | 45.0% / 13.4 / RUNNING 0% —— 与改动前**逐位相同** |
@@ -772,7 +772,7 @@ balance 判据写清（§40.4）。**教练不代写卡牌创意，也不给「�
 ### 40.7 验收（四条，必须同时成立）
 
 1. `validate_data` **PASS**（0 错 0 警）。
-2. `run_tests.bat` **全绿**，`[详细自检]` 项数 **13 或 14**（干净工作区 14，有未提交改动 13）。
+2. `run_tests.bat` **全绿**，`[详细自检]` 项数 **15 或 16**（干净工作区 16，有未提交改动 15）。
 3. `balance_sim --games 200 --seed 1` 仍是 **45.0% / 13.4 / RUNNING 0%**（见 §40.4，不变才是对的）。
 4. `cards.json` **无 BOM + 全 LF**。
 
@@ -848,7 +848,7 @@ commit `6d97374`，issue #2 已回帖并关闭。
 
 | 项 | 结果 |
 |---|---|
-| `run_tests.bat` | **ALL GREEN 20 file(s)**、`[详细自检] PASS（14 项）`、退出码 0 |
+| `run_tests.bat` | **ALL GREEN 20 file(s)**、`[详细自检] PASS（14 项，当时的项数；脚本后续长到 16）`、退出码 0 |
 | 主套 | **560 项 / 0 红** |
 | 项数算式 | `499 − 4（battle_m1）+ 1（order）+ 3（status）+ 2（deck_build）+ 59（aura_v3）= 560` |
 | `validate_data` | PASS（20 种 / 68 张） |
