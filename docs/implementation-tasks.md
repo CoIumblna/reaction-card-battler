@@ -24,6 +24,7 @@
 > | 5 | §37–§38 + §44：M4 总览、通用规矩、13 块细化规格 | M4 开工时，配合 §46 一起读 |
 > | 6 | **§47**：元素反应表改七圣召唤 v4（**可选支线**，43 项红基线已就位） | 什么时候想做就做，见下 |
 > | 7 | **§48**：剩余工作总清单 + **压缩工期方案（32 步 → 10 批，46 h → 31 h）** | **想知道「还剩什么、怎么最快做完」就只看这一节** |
+> | 8 | **§49**：压缩后的教学口径（教练给结构 / 你写实现）+ **批次 1 开工单（9 个改动点 + 3 个检查点）** | **现在就读这一节，按 §49.5 开工** |
 >
 > §39–§41 是刚完成的三个块，只留结论（细节在 git 历史与 `docs/HANDOFF-2026-11-23.md`）。
 > §1–§36 是已完成块，已折叠成索引表。
@@ -3487,7 +3488,7 @@ if body:
 
 | 批次 | 合并了哪些原步骤 | 结束判据（必须同时满足） | 估时 |
 |---|---|---|---|
-| **1** | 元素系统收口·代码：§42.16 第 1–5 步 + §47.5 第 1–4 步 + §47.9 第 1–2 步 | `elemental_shield_test` **58/0**、`reaction_tcg_test` **43/0**、`coexist_limit_test` **12/0** 三份同时绿；**主套此时必定红**（别慌，批次 2 修） | 6 h |
+| **1** | 元素系统收口·代码：§42.16 第 1–5 步 + §47.5 第 1–4 步 + §47.9 第 1–2 步 | `elemental_shield_test` **58/1**（剩下那 1 条是 `enemies.json 有 4 种敌人`，属批次 2 的数据活，**不是 58/0**）、`reaction_tcg_test` **43/0**、`coexist_limit_test` **12/0**；**主套此时必定红**（别慌，批次 2 修） | 6 h |
 | **2** | 元素系统收口·数据与断言：§42.16 第 6–8 步 + §47.5 第 5–6 步 + §47.9 第 3 步 | 三份测试迁入 `tests/`；主套 **23 文件 / 684 项 ALL GREEN**；`preflight` PASS | 3 h |
 | **3** | 常态特效 + 总部开局部署：§45.4 三步 + §45.8 五步（合并为一次 core 接线） | `effect_test` **40/0**；主套 **24 文件 / 724 项** | 3 h |
 | **4** | M3 收尾：§43.A 三步 + §43.B 平衡 + §43.C tag v0.3 | `ai_order_test` **20/0**；`balance_sim` 落在 45–60% / 8–20 回合；主套 **25 文件 / 744 项**；`tag v0.3` 已推 | 3.5 h |
@@ -3499,6 +3500,9 @@ if body:
 | **10** | 存档：§37.12 读写 + §37.13 迁移（**含 bug #6 int/float**） | `save` **16/0**、`save_migrate` **14/0**；终态 **37 文件 / 954 项 ALL GREEN**；`ui_check` 与 `preflight` 全 PASS | 2 h |
 
 **合计 ≈ 31 h**（原 46 h，省 **15 h / 33%**）。按每天 3–4 h 净编码 ≈ **8–10 个工作日**（原 12–15 个）。
+
+> **2026-12-03 修订**：用户 m09791 拍板「允许参照结构」后，批次 5–10 从 15.5 h 降到 12 h，
+> **合计 27.5 h ≈ 7–9 个工作日**。修订后的表见 **§49.4**。批次 1 的开工单已改写为 9 个改动点，见 **§49.5**。
 
 ### 48.3 为什么能省这么多（省在哪，说清楚）
 
@@ -3556,14 +3560,148 @@ if body:
 [ ] 批次 10 存档读写 + 迁移              → save 16/0，migrate 14/0；37 文件 954 项
 ```
 
-### 48.7 需要你拍板的两件事
+### 48.7 两件事已拍板（2026-12-03）
 
-1. **学员能不能读 M4-preview 的 UI 代码？** 现在的定调是「副本只做最终效果测试、代码不回灌」。
-   如果允许**参照**（不是复制粘贴），批次 5–10 还能再省 3–4 h ——
-   理由：UI 层（2383 行）主要是布局与事件接线，教学价值低于 core 层；
-   core 层（§42/§45/§47）仍应严格按作业单自己写，那才是这门课要教的东西。
-   **我的建议：core 层不许看，UI 层允许读结构、但必须自己重写并跑通测试。**
-2. **§45（常态特效 + 总部）要不要做？** 它是数据层已完成、core 侧空着的支线，40 项红基线已就位。
-   不做的话 M4 里「总部技能 / 单位常态特效」全是摆设（数据在、不生效）。
-   **我的建议：做**，只花 3 h（批次 3），且 §47.9 的 `coexist_settled` 与 §45 的 `turn_start` 派发要共用
-   `battle.gd` 的那片回合代码，合并做最省。
+> 用户 m09791 原话：「1.允许参考结构，或者你直接指引结构性的东西，我来做具体的代码实现。2.要」
+
+1. **允许参照结构**，且教学口径改为「教练给结构、学员写实现」——
+   口径细则见 **§49.2**，可参照的文件清单见 **§49.3**。批次 5–10 因此再省约 3.5 h。
+2. **§45 要做**，按原计划进批次 3（3 h）。
+
+合并后的批次 1 开工单、修订工期，见 **§49**。
+
+---
+
+## 49. 压缩后的执行口径 + 批次 1 开工单 · 2026-12-03 {#s49}
+
+> 立项依据：用户 m09671（「压缩工期、合并工序」）+ m09791（「允许参考结构，或者你直接指引结构性的东西，
+> 我来做具体的代码实现」「§45 要」）。
+>
+> 这一节只有两个作用：①把「压缩后每批到底做什么」写到可以直接开工的粒度；②把「参考结构」的边界划死，
+> 免得变成「照着预览版抄一遍」—— 那样这轮教学就没意义了。
+
+### 49.1 一句话口径
+
+**教练出结构与判据，你出实现。** 结构 = 文件、成员、签名、调用顺序、边界条件、验收数字；
+实现 = 函数体怎么循环、怎么判空、怎么写日志。
+
+### 49.2 教学口径（改了以后不能再退回旧的）
+
+| 项 | 旧口径 | 新口径（m09791 拍板） |
+|---|---|---|
+| core 层（`src/core/`） | 只给签名，函数体你自己想 | **不变**。§42 / §45 / §47 / §47.9 一律按原作业单做，不许看预览版 `src/core/` |
+| UI 层（`src/ui/`） | 完全不给参照 | **允许参照结构**：可以读预览版的文件划分、节点层级、信号名、控制器方法签名；**函数体必须自己写**，且必须自己跑通对应 `ui_*_test.gd` |
+| 数据层（`data/`、`tools/`） | 归教练 | 不变。§42 第 6 步的 `enemies.json` 与 `validate_data.gd` 是唯一例外（本块早已写明） |
+
+**「允许参照」的判定标准**：你写完一个文件，能不能说清「这个文件负责什么、暴露哪些方法、谁调它」。
+说不清就是抄了结构没理解 —— 那和抄代码一样没用。
+
+### 49.3 可以参照的文件清单（只限这些）
+
+预览版在 `C:\Users\LD\Desktop\资料\whk\test\M4-preview`。**只允许读下表列出的文件**：
+
+| 阶段 | 可参照 | 允许拿走什么 | 不许拿走什么 |
+|---|---|---|---|
+| 批次 5 | `src/ui/board_layout.gd` | 三条线 × 五格的坐标算法思路、常量名 | 函数体 |
+| 批次 6 | `src/ui/hand_controller.gd`、`hand_view.gd` | 卡宽公式、缩放对齐策略、信号清单 | 函数体 |
+| 批次 7 | `src/ui/board_controller.gd`、`board_view.gd`、`unit_tile.gd` | 单元格/单位两级点击的路由方式 | 函数体 |
+| 批次 8 | `src/ui/turn_controller.gd`、`fx.gd` | 状态机三态划分、`ai_step` 的驱动节奏 | 函数体 |
+| 批次 9 | `src/ui/main_menu.gd`、`settings.gd`、`game_state.gd` | 关卡列表与「继续游戏」按钮的启用逻辑 | 函数体 |
+| 批次 10 | `src/core/save_system.gd` | **只许看方法签名与文件名**（它已经是 core 但要参照签名） | 函数体 |
+| 全部 | `scenes/*.tscn`、`project.godot` | 可以直接用它的写法（这两个是配置文件，不是代码） | — |
+
+**绝对不许读**：预览版的 `src/core/battle.gd`、`unit.gd`、`damage.gd`、`effect_engine.gd`、`data_loader.gd`、`board.gd`。
+那 6 个文件里有 §42 / §45 / §47 的全部答案，看一眼这轮就废了。
+
+### 49.4 修订后的工期（10 批）
+
+| 批次 | 内容 | 结束判据 | 分段 | 压缩后 |
+|---|---|---|---|---|
+| 1 | 元素收口·代码（§42.16 ①–⑤ + §47.5 ①–④ + §47.9 ①–②） | `elemental_shield` **58/1**、`reaction_tcg` **43/0**、`coexist_limit` **12/0** | 9.5 h | **6 h** |
+| 2 | 元素收口·数据与断言（§42 ⑥–⑧ + §47 ⑤–⑥ + §47.9 ③） | 三份迁入主套；**23 文件 684 项**全绿 | 3 h | **3 h** |
+| 3 | 常态特效 + 总部部署（§45.4 + §45.8 一次接线） | `effect_test` **40/0**；**24 文件 724 项** | 4 h | **3 h** |
+| 4 | §43.A + §43.B + §43.C（tag v0.3） | `ai_order` **20/0**；**25 文件 744 项**；tag 已推 | 3.5 h | **3.5 h** |
+| 5 | §37.1 + 37.2 + 37.3（含洗牌 bug） | `ui_snapshot` 29/0、`ui_ai_step` 12/0 | 3 h | **2.5 h** |
+| 6 | §37.4 + 37.5（含卡高 332） | `ui_hand_flow` 22/0、`ui_play_flow` 15/0 | 3.5 h | **2.5 h** |
+| 7 | §37.6 + 37.7 | `ui_board_view` 21/0、`ui_board_flow` 19/0 | 4 h | **3 h** |
+| 8 | §37.8 + 37.9（含换牌阶段） | `ui_turn_flow` 16/0、`ui_fx` 12/0 | 2.5 h | **2 h** |
+| 9 | §37.10 + 37.11（含三对手） | `ui_menu` 16/0、`settings` 18/0 | 2 h | **1.5 h** |
+| 10 | §37.12 + 37.13（含 int/float） | `save` 16/0、`save_migrate` 14/0；**37 文件 954 项** | 2.5 h | **1.5 h** |
+| | **合计** | | **≈46 h** | **≈27.5 h** |
+
+省下来的 3.5 h 全在批次 5–10（UI 层 2383 行不必从零推导布局）。
+
+### 49.5 批次 1 开工单（9 个改动点，按文件分组，逐条做）
+
+> 判据只有一组数字：**`58/1` + `43/0` + `12/0`**。中途主套会红，**别管**（批次 2 修）。
+> 开工前：`& $GODOT --headless --path . --import`（否则满屏 `Identifier "Unit" not declared`）。
+
+#### 文件 A · `src/core/unit.gd`（5 个改动点）
+
+| # | 位置 | 加什么 | 边界条件（最容易写错的地方） |
+|---|---|---|---|
+| A1 | 常量区 `MAX_AMOUNT` 下方 | `MAX_INNATE_AMOUNT = 20.0`、`SHIELD_HP_PER_U = 2.0`、`INNATE_REGEN_TURNS = 3` | — |
+| A2 | 字段区 `buffs` 之后 | `innate_template: Array = []`、`innate_timer: int = 0`、（§45 顺带）`abilities: Array[String] = []`、`fired_effects: Array[String] = []` | 顺序无所谓，但 `innate_template` 必须初值为空数组 |
+| A3 | `from_dict()` 的 auras 循环 | 多读 `innate` 键（普通槽显式写 `false`）；`true` 时 **`duplicate()`** 后进模板；循环后按模板是否为空设 `innate_timer` | 不 duplicate → 破盾时模板跟着槽一起被删，第 6 步重生不出来 |
+| A4 | `get_aura()` 之后 | 三个谓词：`has_innate_shield`、`active_innate_shields`、`get_innate_shield` | `get_innate_shield` 返回**槽本身**（改它就是改盾量）；`has_innate_shield` 不要再写一遍循环，`return not get_innate_shield(id).is_empty()` |
+| A5 | 两处旧方法（`add_or_refresh_aura`、`tick_auras`） | 合并分支加 `and not innate` 条件；满槽改成「找第一个非 innate 槽」，找不到就 `return`；新槽加 `"innate": false` 键；`tick_auras` 循环体第一行对 innate `continue` | 写 `break` 会漏结算排在盾前面的普通槽；不加上 A5 的合并条件，盾量会被 `MAX_AMOUNT` 压成 2.0 |
+
+**本文件的分段判据**：只做 A1–A4 → `elemental_shield_test` **30/15**；
+再加 A5 → **30/11**。**先到这两档再往下走**，这是合并模式下唯一还算便宜的定位点。
+
+#### 文件 B · `src/core/unit.gd`（3 个改动点，接着同一个文件）
+
+| # | 加什么 | 判定顺序 / 边界 |
+|---|---|---|
+| B1 | `shield_break_rate(element_id, reaction_type) -> float` | **顺序不能反**：`NONE`→0.25、`""`→0.0、`coexist`→0.5、`amplify`→3.0、`transformative`→2.0、`crystallize`→1.5、其它 0.0。`coexist` 必须在 `transformative` **之前**判（感电/冻结的 `type` 也是 transformative，靠 `consume==0` 区分） |
+| B2 | `absorb_elemental_shield(damage, element_id, reaction_type) -> Dictionary` | 五键 `absorbed/hp_damage/break_u/broken/shield_element`；吸收上限 `ceil(amount * SHIELD_HP_PER_U)`；`break_u` 必须 `(float(absorbed)/2.0)*rate` 再 `snappedf(...,0.01)`；`left <= 0.0` 才破（`<` 会留 0.00 僵尸槽，永远重生不出来）；无盾时 `hp_damage` 等于**入参**不是 0 |
+| B3 | `tick_innate_shield() -> bool` | 模板空→false；**当前 innate 槽数 >= 模板槽数时把 timer 复位成 `INNATE_REGEN_TURNS` 并 false**（满盾不倒计时）；归零后按模板逐项 `duplicate()` 补槽，槽满只挤最旧的非 innate 槽 |
+
+**本文件做完后的判据**：`elemental_shield_test` 跳到 **50/7**（项数从 30 涨到 50，是四段门卫过了，别慌）。
+
+#### 文件 C · `src/core/damage.gd`（2 个改动点）
+
+| # | 加什么 | 边界 |
+|---|---|---|
+| C1 | `compute()` 里 `var reaction_type: String = ""` | 免疫分支**不写**它，留空就是对的 |
+| C2 | 反应分支末尾按 `consume == 0.0` 标 `"coexist"`，否则取 `act.get("type","")`；返回字典加第八键 `"reaction_type"` | 键名一个都不能拼错，`hit.get("reaction_type","")` 拼错会静默退化成「没反应」= 削盾 0.0 |
+
+#### 文件 D · `src/core/battle.gd`（6 个改动点，本批最大）
+
+| # | 位置 | 加什么 | 边界 |
+|---|---|---|---|
+| D1 | 字段区 | `var coexist_settled: Dictionary = {}`（§47.9 用） | — |
+| D2 | `setup()` 末尾 | 清空 `coexist_settled` | 不清空 → 第二局开始感电全哑 |
+| D3 | `_begin_turn()` / `_enemy_turn()` | 各自清空自己那侧的相关记录；`coexist_settled.clear()` 放在 `active_used[...] = []` 旁边 | 清空时机必须在派发伤害之前 |
+| D4 | `compute_damage()` 之前 | `_absorb_by_shield(target, damage, element, reaction_type) -> int`：调 B2；`absorbed <= 0` 原样返回 `damage`；否则打日志返回 `hp_damage` | 日志要用 `take_damage()` 的**返回值**（被盾吸掉时和入参不同） |
+| D5 | `play_card` 的 `"damage"` 分支、`attack_unit` 主伤害、`attack_unit` 反击 | 三处都改成「先过 `_absorb_by_shield` 再 `take_damage`」 | **三个入口一个都不能漏**；反击的元素用 `target.element`、被吸收方是 `attacker`；`hit["immune"]` 为真时**不进**吸收 |
+| D6 | `_apply_aura()` | ①签名加第 4 参 `source: Unit = null`；②命中 innate 槽时 `idx = -1; residual = amount`（**不扣 consume**）；③`effects` 循环改成四种 kind 全结算：`status`/`damage`/`shield`/`heal`；④`damage` 在 `scope == "standby"` 时调 `_damage_standby()`，否则先 `_absorb_by_shield` 再 `take_damage`；⑤`shield`/`heal` 落在 `source`（没有 source 才落 `target`）；⑥前面插入 §47.9 的「`consume <= 0.0` 时每回合每目标只结算一次」判定 + 拦截日志 | `_damage_standby` 的穿透**不走** `take_damage`（否则被 `Unit.shield` 吃掉）；`_damage_standby` 要跳过 `null` / `hit_unit` / `is_hq` / 不同 owner 四类 |
+
+#### 文件 E · `src/core/battle.gd`（1 个新增方法，接 D6）
+
+| # | 加什么 | 边界 |
+|---|---|---|
+| E1 | `_damage_standby(hit_unit, amount, reaction_name) -> void` | `board.position_of(hit_unit)` 为空时（M1 木桩）**回落成只打目标自己**，不回落 `damage_test` 会崩；遍历同线其余同 owner 非 HQ 单位，直接 `u.hp = max(0, u.hp - amount)`；末尾清理并 `board.remove` 死亡单位 |
+
+**本批结束判据**：`elemental_shield_test` **58/1**（剩下那条是 `enemies.json 有 4 种敌人`，批次 2 做）、
+`reaction_tcg_test` **43/0**、`coexist_limit_test` **12/0**。
+
+### 49.6 批次 1 内部的两个检查点（合并模式的保险丝，别跳）
+
+| 检查点 | 做到哪 | 期望 |
+|---|---|---|
+| 检查点 1 | 只做完 A1–A4 | `elemental_shield_test` **30/15** |
+| 检查点 2 | A5 + B1–B3 + C1–C2 | `elemental_shield_test` **50/7** |
+| 检查点 3 | 全部做完（含 D/E） | **58/1 + 43/0 + 12/0** |
+
+对不上就退回分段模式：按 §42.16 的 8 步表逐步跑（那些数字教练侧全部实测过，一直有效）。
+最常见的三处分岔：忘 `_apply_aura` 的第 4 参 `source`（`reaction_tcg [5]` 红）、
+忘「反应追加伤害也过盾」（`elemental_shield_test [9]` 4 条红）、
+开了共存限制但 `setup()` 没清（第二局感电全哑）。
+
+### 49.7 批次 2 与批次 3 的结构预告（先知道会动什么，别提前写）
+
+| 批 | 会碰的文件 | 一句话结构 |
+|---|---|---|
+| 2 | `data/tables/enemies.json`（+水法师）、`tools/validate_data.gd`（`_check_enemies` 增加 innate 槽校验）、六份主套测试的断言 | 数据 + 断言，**没有新逻辑** |
+| 3 | `src/core/effect_engine.gd`（**新建**）、`unit.gd` 的 abilities 分支、`battle.gd` 的五个 `_fire_xxx` 派发点 | 引擎是纯函数（board 当参数传，不存引用）；`battle.gd` 只写一行式调用 |
