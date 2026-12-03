@@ -72,7 +72,7 @@
 | 节 | 文件 | 做了什么 | 验收 |
 |---|---|---|---|
 | 1 | `element.gd` | 元素常量、`pair_key`、`display_name` | data_test[3] |
-| 2 | `damage.gd` | `compute()` 伤害与反应倍率、免疫短路 | damage_test D1–D7 |
+| 2 | `damage.gd` | `compute()` 伤害计算（**v4 起无倍率**，主伤害恒等于基础值）、`effects` 透传、免疫短路 | damage_test D1–D8 |
 | 3 | `card.gd` | 卡牌数据 + `from_dict` | data_test[1] |
 | 4 | `buff.gd` | 状态实例（kind/stacks/duration） | unit_test[5] |
 | 5 | `unit.gd` | 单位数值、护盾先行、buff tick、描述 | unit_test[1–4] |
@@ -958,8 +958,15 @@ M3 剩下：**魔物元素盾（§42，当前块）** → **M3.8a（AI 打指令
 
 **吸收顺序**：元素盾 → 数值盾（`Unit.shield`）→ HP。三者互不干扰。
 
-**②③ 的排期不变**：② 结晶盾 → M3.8 平衡块（激活 `reactions.json` 里 4 条结晶的 `shield 2.0` 死数据会改平衡基线）；
-③ 技能盾 → M3.8a AI 打指令卡（先有卡和分支，AI 才有得选）。
+**②③ 的排期变了（2026-12-03 更新）**：
+- ② **结晶盾**：§47 会把它一起激活（v4 里 4 条结晶写成 `shield 1.0`，`_apply_aura` 结算 `shield` kind 时
+  **给施法方**加盾）。所以**不需要再等 M3.8 平衡块**，做完 §47 它自己就通了。数值从 2.0 降到 1.0 也是因为
+  七圣召唤表本身就是 +1（见 `docs/element-reactions.md` §5）。
+- ③ **技能盾**：不变，仍等 M3.8a（先有卡和分支，AI 才有得选）。
+
+> ⚠️ 如果你先做 §42 再做 §47，§42 做完时 `reactions.json` 里结晶那 4 条**仍是 `shield 2.0` 死数据**
+> （因为 §42 只碰 `unit.gd` + `damage.gd` + `battle.gd` 的盾层，不碰反应表）。别以为做完 §42 结晶盾就通了 ——
+> 它要等 §47。
 
 ### 42.3 数据结构与系数（**全部数值都在这张表，实现不许自己发明**）
 
@@ -1036,13 +1043,17 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 
 **顺序（不能反）**：
 
-1. `Damage.compute()` 照常算反应、倍率、`consume`、`effects`、`damage`（**免疫逻辑零改动**）。
+1. `Damage.compute()` 照常算反应、`consume`、`effects`、`damage`（**免疫逻辑零改动**）。
+   > v4（§47）之后这里**没有倍率**：`damage` 恒等于 `base_power`，`multiplier` 字段保留但恒 1.0。
 2. `Battle.compute_damage()` 照常扣防御。
 3. **元素盾吸收**：调 `Unit.absorb_elemental_shield(d["damage"], 攻击元素, d["reaction_type"])`，
    把 `d["damage"]` 换成 `hp_damage`，日志记「吸收 X 点，盾量 → Y」。
 4. `Unit.take_damage(hp_damage)` → 先扣 `Unit.shield`（数值盾）再扣 HP（**现有代码不动**）。
 5. `_apply_aura()` 照常挂附着/结算反应效果，但**命中 innate 槽时不许扣它的 `consume`**
    （盾的消耗只由第 3 步管，否则一发反应会被算两遍）。
+   **⚠️ 如果 §47（反应表改七圣召唤）先落地**，这一步还要多一层：反应 `effects` 里的 `damage`
+   （蒸发/融化/超载的 +2、超导/扩散的 +1）**也必须走第 3 步的 `_absorb_by_shield()`**，
+   不能直接 `target.take_damage(...)` —— 详见 §47.7 坑 7 的实测数据。
 
 **`Battle` 里的三个伤害入口**（现在都是 `compute_damage` → `take_damage`，中间插一步）：
 
@@ -1340,9 +1351,14 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 只接 `play_card` 一个入口时立刻报 `attack_unit：HP 一点没掉（期望 30，实际 21）`、`盾 12 → 3（实际 11.0）`。
 **教练侧写测试的价值就在这：不是测公式，是测这个 bug 存不存在。**
 
-> 补这一段时还踩了一个坑，写下来防你再踩：`play_card` 走 `Damage.compute`，火打水是 **amplify ×1.5**，
+> 补这一段时还踩了一个坑，写下来防你再踩：`play_card` 走 `Damage.compute`，**v3 时代**火打水是 `amplify ×1.5`，
 > 所以 `power: 6` 的火球实际造成 **9** 点伤害，不在 §42.3 契约（6 点）里。测试里要写 `power: 4`（4×1.5 = 6）。
 > §42.3 的「6 点伤害 → 盾 12→3」只适用于**直接调 `absorb_elemental_shield(6, ...)`** 的场景。
+>
+> **⚠️ v4（§47）之后这个坑变了，但测试不用改**：v4 取消了倍率，`power: 4` 的火球主伤害就是 **4**，
+> 加上蒸发追加的 **2** 点（如果追加伤害过盾，见 §47.7 坑 7）= **6** 点 —— 正好还是 §42.3 契约里的 6。
+> 所以 `elemental_shield_test` 里 `power: 4` 这个值是**两套反应表下都对**的，教练侧实测验证过：
+> §42 单独 58/58 绿、§42+§47 叠加也 58/58 绿。别"顺手把 power 改回 6"。
 
 <a id="s4214-landing"></a>
 ### 42.14.1 落地记录（2026-12-03，教练侧在 `_ref_step1` worktree 里按 §42.16 实做了一遍）
@@ -1374,7 +1390,7 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 > 第 ⑤ 组不在原计划里，但它是唯一能证明「盾的消耗只由 `_absorb_by_shield` 管」这条约定的探针，值得保留。
 
 **水法师实测数值**（`hydro_mage`，30hp / 5atk / 12U 水盾）：
-`absorbed` 上限 24 点；火 amplify 一刀 `break_u = 9.00`（12.00 → 3.00，**两发破**）；雷 coexist `1.50`；物理 `0.75`；同元素水 `0.00`（一分不动）。破盾后 `innate_timer` 复位为 3，第 1、2 个自己回合结束不回，**第 3 个回合结束**回来且 `amount == 12.00`。
+`absorbed` 上限 24 点；火 amplify 一刀 `break_u = 9.00`（12.00 → 3.00，**两发破**）；雷 coexist `1.50`；物理 `0.75`；同元素水 `0.00`（一分不动）。**（这些数字是直接调 `absorb_elemental_shield(6, ...)` 的契约值，与 §47 的倍率无关 —— v4 下 6 点伤害仍然来自「4 主伤害 + 2 蒸发追加」。）**破盾后 `innate_timer` 复位为 3，第 1、2 个自己回合结束不回，**第 3 个回合结束**回来且 `amount == 12.00`。
 
 **`balance_sim --games 200 --seed 1`**：`WIN 90 / LOSE 110`、`45.0%`、`13.4 回合`、`RUNNING 0.0%` —— **与改动前逐位相同**（它不读 `enemies.json`，变了就是误伤了共享路径）。
 
@@ -3149,6 +3165,11 @@ func _damage_standby(hit_unit: Unit, amount: int, reaction_name: String) -> void
 | **5** | 改主套 6 份测试的倍率断言（见下） | 43/0 保持 | **20 文件 560 项全绿** |
 | **6** | `git mv tests/pending/reaction_tcg_test.gd tests/`，`EXPECTED_CHECKS` 不变 | — | **21 文件 606 项全绿**；`preflight` PASS |
 
+> **上表的 606 是「§42 还没做」的前提下的终态。** 如果 §42 已经做完（它把
+> `elemental_shield_test` 的 58 项并进主套、`data_test` 从 46 加到 49），终态是 **667 项**，
+> 而且第 3 步要多一个「反应追加伤害也过盾」的改动 —— 见 **§47.7 坑 7** 与 **§47.7.1**。
+> 两条路的中间判据不同，**不要混用**。
+
 **第 5 步要改的六处**（这是**唯一**允许改既有测试的场合，因为是规格变更不是 bug）：
 
 | 文件 | 位置 | 改成 |
@@ -3163,7 +3184,7 @@ func _damage_standby(hit_unit: Unit, amount: int, reaction_name: String) -> void
 
 **第 5 步之后主套项数账**：`560 + 2(damage) + 1(data) = 563`；再把 `reaction_tcg_test` 43 项并入 → **606**。
 
-### 47.6 反假绿（实测，五组里挑两组，每组都要还原）
+### 47.6 反假绿（实测，每组都要还原）
 
 这两组是在 `_ref_tcg`（已实现的工作区）上做的，改一行、跑一次、还原：
 
@@ -3174,7 +3195,7 @@ func _damage_standby(hit_unit: Unit, amount: int, reaction_name: String) -> void
 
 还原后必须回到 `43 / 0`。**如果某组变异跑完还是 `43 / 0`，说明那条断言写空了，去补。**
 
-### 47.7 六个坑
+### 47.7 九个坑
 
 1. **红基线的项数必须恒定**。第一版 `[1]` 数据契约段写成「`effects` 有 1 条就查 value」，
    于是「数据还没换」时少跑 2 条 → `CHECKS` 在 42/43 之间抖，实现到一半的红基线根本对不上
@@ -3195,6 +3216,53 @@ func _damage_standby(hit_unit: Unit, amount: int, reaction_name: String) -> void
    「AOE 变成单体」，只有 `reaction_tcg_test` [4] 能抓到。
 6. **`combat_test` 的「4 × 1.5 = 6」是一条会自己转绿的断言**（见 §47.5 表）。别看到它第 1 步红了
    就去改文案 —— 第 3 步它会自己绿，改了就白改。
+
+7. **与 §42（元素盾）叠加时，反应追加伤害必须也过盾**。教练侧在
+   `ref/m36b-elemental-shield` 之上叠 v4 实测过：`_apply_aura` 里 `damage` 分支若直接
+   `target.take_damage(val)`，`elemental_shield_test` 会红 **4 条**：
+
+   | 断言 | 期望 | 实际（不过盾） |
+   |---|---|---|
+   | `[9] play_card：6 伤害被 12U 水盾全挡，HP 一点没掉` | 30 | **28** |
+   | `[9] play_card：火 amplify break 9.0，盾 12 → 3` | 3.00 | **6.0** |
+   | `[9] attack_unit：… HP 没掉` | 30 | **28** |
+   | `[9] attack_unit：… 盾 12 → 3` | 3.00 | **6.0** |
+
+   原因：主伤害 4 被盾吸光，但反应追加的 2 点直接扣了血（30→28），且没算进 `break_u`（只能破 6 而不是 9）。
+   **修法**：`damage` 分支在 `scope != "standby"` 时改写成
+   `var bonus := _absorb_by_shield(target, val, element, str(act.get("type","")))` 再 `take_damage(bonus)`。
+   `standby` 那一支**不走盾**（穿透的定义就是不吃盾），只走 `_damage_standby()`。
+
+8. **`_apply_aura` 的 `damage` 分支要打日志**。`reaction_tcg_test` [6] 有断言
+   「战报里能看到超载」；只扣血不打日志，那条会红。日志格式建议
+   `"%s反应追加%d点伤害"`（`%d` 用 `take_damage()` 的**返回值**，不是传入值 —— 被盾吸掉时它们不同）。
+
+9. **`§42` 的 `consume` 例外要跟 v4 一起保留**：`_apply_aura` 里那段
+   `if bool(target.auras[idx].get("innate", false)): consume = 0.0` 是 §42.4 第 5 步加的，
+   叠 §47 时**别顺手删**。删了的表现是盾量 `实际 2.0`（期望 3.00）—— 一发反应被算两遍（§42.11 坑 2）。
+
+### 47.7.1 与 §42 叠加的完整实测（教练侧，22 文件 667 项全绿）
+
+在 `ref/m36b-elemental-shield`（§42 九步全做完，58/58 绿）之上叠 v4，实测：
+
+| 检查项 | 结果 |
+|---|---|
+| `elemental_shield_test`（§42） | **58 / 0 PASS** ✅ |
+| `reaction_tcg_test`（§47，43 项） | **43 / 0 PASS** ✅ |
+| `run_tests.bat` | **22 文件 / 667 项 ALL GREEN** |
+| `preflight.ps1` | PASS（15 项、0 提醒） |
+
+项数账：`§42 落地后 621`（560 + 3 + 58）`+ §47 的 damage_test +2 / data_test +1 / reaction_tcg 43 = 667`。
+**其中 `data_test` 是 49 → 50**（m36b 已把它从 46 加到 49，v4 再 +1）。
+
+**顺序建议**：先做完 §42（它会动 `unit.gd` + `damage.gd`，58 项红基线），再做 §47
+（它会动 `reactions.json` + `damage.gd` + `battle.gd`）。两块都动 `damage.gd`，
+但改的是不同函数（§42 只加 `reaction_type` 一个返回字段，§47 改 `compute()` 的伤害计算），
+**同时开工会互相踩**。
+
+**如果反过来先做 §47**：做完后 `data_test` 是 47、主套 583；再做 §42 时
+`data_test` 要 47 → 50（m36b 的 +3 水法师断言）、`elemental_shield_test` 从 pending 进主套，
+终态同样是 667。两条路都通，只是中间判据不同。
 
 ### 47.8 平衡影响（实测）
 

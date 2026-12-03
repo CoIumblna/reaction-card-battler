@@ -46,6 +46,11 @@ const MAX_AURAS := 3   # 常量，配置化；加新元素后若出现 3 元素�
 | `ice+lightning` 超导 | 照旧：状态 `defense_down` + 额外伤害 |
 
 > 具体 consume/倍率在 M3.6 用 `reactions.json` v3 定，原则：**共存型反应默认不消耗元素**（只挂状态），蒸发/融化/超载等仍按原规则消耗。
+>
+> **2026-12-03 更新**：`reactions.json` 已升到 **v4（七圣召唤表）**，「倍率」不复存在（全部改固定追加值），
+> `ice+lightning` 超导的 `defense_down` 也已删除。**本文 ADR 的核心决策（多槽附着 / 共存型 / 3 槽上限）
+> 在 v4 里全部保留、未作废**，只有「倍率」这一项随 v4 失效。详见 `docs/element-reactions.md`（v4）与
+> `docs/implementation-tasks.md` §47。
 
 ### 4. 持续时间
 

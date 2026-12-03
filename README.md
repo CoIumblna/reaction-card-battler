@@ -27,7 +27,7 @@ M3.4 前置块的规格、评审、红绿指纹与落地记录在 **§39**（§3
 |---|---|---|---|
 | `tests/data_test.gd` | 数据链路：JSON 加载、元素工具、反应表、状态表、牌库内容 | 46 | 0 |
 | `tests/unit_test.gd` | 单位数值：护盾、致死、治疗、附着量、buff 生命周期 | 21 | 0 |
-| `tests/damage_test.gd` | 纯算法：倍率、floor、免疫、effects、触发方向 | 23 | 0 |
+| `tests/damage_test.gd` | 纯算法：主伤害恒等、effects、免疫、触发方向（v4 无倍率） | 23 | 0 |
 | `tests/board_test.gd` | 棋盘：三条线、HQ、容量、位置查询 | 38 | 0 |
 | `tests/combat_test.gd` | 移动 / 攻击与反击 / 行动花费 / 前线独占 / 死亡移除 | 59 | 0 |
 | `tests/battle_m1_smoke_test.gd` | M1 流程：回合推进、能量、附着、伤害转接 | 54 | 0 |
@@ -63,7 +63,7 @@ M3.4 前置块的规格、评审、红绿指纹与落地记录在 **§39**（§3
 
 - 详细玩法规格：**[docs/game-design.md](docs/game-design.md)**
 - KARDS 规则底稿：**[docs/kards-rules-reference.md](docs/kards-rules-reference.md)**
-- 元素反应数值：**[docs/element-reactions.md](docs/element-reactions.md)**（**v3 已落地 2026-11-27**：多槽附着 + 共存型反应；设计与迁移依据 [docs/adr/005-element-auras-v3.md](docs/adr/005-element-auras-v3.md)）
+- 元素反应数值：**[docs/element-reactions.md](docs/element-reactions.md)**（**v4 = 七圣召唤表，2026-12-03 拍板；本工作区尚未实装**，迁移作业见 `implementation-tasks.md` §47。当前代码仍是 v3 的倍率表；多槽附着机制见 [docs/adr/005-element-auras-v3.md](docs/adr/005-element-auras-v3.md)）
 - 为什么 M1 不做战线：**[docs/adr/002-m1-scope.md](docs/adr/002-m1-scope.md)**
 - 代码怎么实现：**[docs/implementation-tasks.md](docs/implementation-tasks.md)**
 - M3 规格（关键词/兵科/卡池/平衡模拟）：**[docs/m3-scope.md](docs/m3-scope.md)**

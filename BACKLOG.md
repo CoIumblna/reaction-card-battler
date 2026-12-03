@@ -26,9 +26,9 @@
 | A3 | `DataLoader.load_json()`：读文件+解析+错误处理 | — | `data_test`[1] | 2h | ⏳ |
 | A4 | `DataLoader.load_cards()` / `load_enemies()`：字典→对象 | A3 | `data_test`[1][2] | 2h | ⏳ |
 | A5 | 数据校验工具 `tools/validate_data.gd`：字段/枚举/引用检查 | A3 | 一条命令列出所有非法项 | 3h | 🔧 |
-| A6 | 反应表数值设计（3 条反应：倍率、附加状态、设计意图） | — | `docs/element-reactions.md` 填完 | 1h | 🎨 |
+| A6 | 反应表数值设计（14 条反应：追加值、附加状态、设计意图） | — | ✅ v4 已定稿（`docs/element-reactions.md`） | 1h | ✅ |
 | A7 | 卡牌内容设计（M1 用 6 张，M2 扩到 10，M3 到 20） | A6 | `cards.json` 更新 | 2h/批 | 🎨 |
-| A8 | 敌人内容设计（M1 2 个，M2 3+1） | — | `enemies.json` 更新 | 1h | 🎨 |
+| A8 | 敌人内容设计（M1 2 个，M2 3+1，M3.6b 加水法师） | — | `enemies.json` 更新 | 1h | 🎨 |
 
 ## B. 元素与伤害（算法层，最核心）
 
@@ -40,7 +40,7 @@
 | B4 | `ReactionTable.load_from_file()` | A3 | `data_test`[4] | 1h | ⏳ |
 | B5 | `ReactionTable.get_reaction()`：查表、空值防御 | B2,B4 | `data_test`[4] | 1h | ⏳ |
 | B6 | `ReactionTable.has_reaction()` / `reaction_count()` | B5 | `data_test`[4] | 0.3h | ⏳ |
-| B7 | **`Damage.compute()`**：倍率、取整、空表防御 | B5 | `damage_test`[D1–D6] | 2h | ⏳ |
+| B7 | **`Damage.compute()`**：主伤害恒等（v4 无倍率）、`effects` 透传、空表防御 | B5 | `damage_test`[D1–D8] | 2h | ✅ |
 | B8 | 附着规则设计：反应后附着消耗还是保留？ | A6 | `element-reactions.md` 第 3 节 | 1h | 🎨 |
 
 ## C. 单位与状态（数值结算）

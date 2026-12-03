@@ -282,7 +282,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\preflight.ps1 -Balance
 | `_load_dict` | `(path: String, key: String) -> Dictionary` | 取顶层字典字段（`statuses` / `elements`）。同上 |
 | `_check_statuses` | `(statuses: Dictionary) -> void` | 查每个状态有没有 `name`、`kind` 是否在 `KNOWN_EFFECT_KINDS` 里、`dot`/`disable` 的数值字段齐不齐 |
 | `_check_reactions` | `(reactions, statuses, element_ids: Array[String]) -> void` | 查配对键格式（两个元素 `a+b` 且**字母序**）、引用的元素 id 存在、`effect` 递归合法 |
-| `_check_effect` | `(where: String, e: Variant, status_ids: Array, element_ids: Array[String]) -> void` | 递归校验单个 effect 对象：`kind` 合法、`damage` 有 `multiplier`、`status` 引用的 id 存在、`aura` 元素合法 |
+| `_check_effect` | `(where: String, e: Variant, status_ids: Array, element_ids: Array[String]) -> void` | 递归校验单个 effect 对象：`kind` 合法、`damage` 有数字 `value`（v4 起没有 `multiplier`）、`status` 引用的 id 存在、`aura` 元素合法 |
 | `_check_cards` | `(cards: Array, statuses: Dictionary, element_ids: Array[String]) -> void` | 查 id 唯一、`type` ∈ unit/order、`kind` 合法、单位卡 `attack`/`defense` 为正、`unit_class` ∈ `KNOWN_UNIT_CLASSES`、`keywords` ⊆ `KNOWN_KEYWORDS`、`count` 为正且 ≤ 这张卡自己的 `limit` |
 | `_check_decks` | `(cards: Array) -> void` | 查 `data/decks/*.json`：总张数 = `DECK_SIZE`(39)、每种卡 ≤ 它在 `cards.json` 里写的 `limit`（缺省 `DEFAULT_CARD_LIMIT`=4）、id 都在 cards 里 |
 | `_as_array` | `(v: Variant) -> Array` | 类型安全转换：是数组就原样返回，否则返回空数组（避免后续 `.size()` 崩） |
@@ -427,7 +427,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\preflight.ps1 -Balance
 | `_order` | `deck_test`、`order_test` | 造一张**指令** `Card`。两版差异：`deck_test` 的 `target` 默认 `"enemy"`；`order_test` 默认 `""`（不写这个字段）并多一个 `aura_amount` |
 | `_unit` | `board_test`、`deck_test`、`order_test`、`pending/*` | 直接造 `Unit`。`board_test` 版按序号造（`u0`/`u1`）；其余版按 id 造并可指定 `owner` / `element` / `unit_class` |
 | `_place` | `combat_test`、`status_test` | **绕开出牌直接往棋盘摆单位**（不花能量、不等召唤失调），专测移动/攻击/状态结算。`combat` 版参数序是 `(line, index, attack, hp, ...)`，`status` 版是 `(line, index, hp, attack, ...)` —— **顺序反的，别记混** |
-| `_target` | `damage_test` | 造一个纯木桩 `Unit` 并直接写 `aura_element` / `aura_amount` / `immunities` 字段（不走 from_dict），专测伤害倍率 |
+| `_target` | `damage_test` | 造一个纯木桩 `Unit` 并直接写 `aura_element` / `aura_amount` / `immunities` 字段（不走 from_dict），专测伤害与反应效果（v4 起没有倍率） |
 | `_atk` / `_target` | `pending/stat_mod` | 造攻击方 / 被打方，专测 stat_mod 数值修正 |
 | `_attacker` / `_guard_unit` / `_other_unit` | `pending/guard` | 造攻击者 / 带 `guard` 关键词的单位 / 普通单位，专测相邻保护 |
 | `_rookie` / `_placed` | `pending/keywords` | 造"刚部署的新兵"（用来验证召唤失调）/ 按行列摆单位（用来验证闪击与行动经济） |

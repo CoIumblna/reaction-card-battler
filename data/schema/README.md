@@ -63,12 +63,33 @@
 
 ## 3. reactions.json
 
+> **schema_version 4.0（2026-12-03，七圣召唤表）** —— 取消一切倍率。旧版 `multiplier` / `multiplier_by_attacker`
+> 两个字段**都已删除**，见到就是写错了。规格正文见 `docs/element-reactions.md`（v4）。
+>
+> **⚠️ 本工作区当前仍是 v3**：`data/tables/reactions.json` 的 `schema_version` 还是 `3.0`、还带
+> `multiplier_by_attacker`。**这张表是 v4 的目标契约，不是现状。** 迁移作业见
+> `docs/implementation-tasks.md` §47；参考实现分支 `ref/m37-tcg-reactions`。
+> 也就是说下面这张字段表**现在照着校验会全部报错**，别拿它去改 `validate_data.gd`。
+
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | （键） | string | ✅ | `元素A+元素B`，**小写、按字母序**，如 `fire+water` |
 | `name` | string | ✅ | 反应名，如 `蒸发` |
-| `multiplier` | float | ✅ | 伤害倍率，1.0–2.0 |
-| `status` | string | | 反应附加的状态（M2 接进 Buff，现在只存不用） |
+| `type` | string | ✅ | 四类之一：`amplify`（增幅）/ `transformative`（剧变）/ `crystallize`（结晶）/ 共存型（`consume == 0`，代码按 consume 判）。**只用于分类与 §42 元素盾系数表**，不影响伤害数值 |
+| `consume` | float | ✅ | 本次反应消耗多少 U 附着（`0.0` = 共存型，两槽都留） |
+| `effects` | array | ✅ | 反应触发的效果列表，见下表 |
+
+`effects[]` 的每一项：
+
+| `kind` | 必带参数 | 作用 |
+|---|---|---|
+| `damage` | `value`，可选 `scope` | 追加固定伤害。`scope` 缺省 = 打被击中目标；`"standby"` = 打目标所在**支援线的其它单位**（穿透，不吃护盾） |
+| `status` | `id`、`duration` | 给目标挂状态（`statuses.json` 里的 id） |
+| `shield` | `value` | **施法方**获得护盾 |
+| `heal` | `value` | **施法方**回复生命 |
+
+v4 全表：蒸发/融化/超载 各 `damage 2.0`；超导/扩散 `damage 1.0`（`scope: standby`）；
+感电 `damage 1.0`（standby）+ `status shock 2`；冻结 `status immobilized 1`；结晶 `shield 1.0`。
 
 > ⚠️ 键的顺序很关键：`pair_key()` 会先排序再拼，所以 `water+fire` 和 `fire+water` 都会查到 `fire+water`。
 > 如果你改成"区分攻守方向"，这里的键要改成有序的，两处必须一起改。
@@ -97,5 +118,7 @@ v3（2026-11-27）起 `schema_version = 3`：**只有 6 个基础元素**，原�
 - [ ] `kind` 只能是四个枚举值之一
 - [ ] `element` 必须是已定义元素
 - [ ] `reactions.json` 的键必须能在元素列表里找到
-- [ ] `multiplier` 在合理区间（1.0–2.0）
+- [ ] `multiplier` / `multiplier_by_attacker` **不存在**（v4 已删，出现就是旧数据没迁移）
+- [ ] `effects[].kind` ∈ `damage|status|shield|heal`，`damage/shield/heal` 必须带数字 `value`
+- [ ] `effects[].scope` 只能是缺省或 `"standby"`
 - [ ] 缺字段时，报错要能指出「哪个文件、第几条、缺哪个字段」
