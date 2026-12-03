@@ -1334,7 +1334,59 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 > 所以 `power: 6` 的火球实际造成 **9** 点伤害，不在 §42.3 契约（6 点）里。测试里要写 `power: 4`（4×1.5 = 6）。
 > §42.3 的「6 点伤害 → 盾 12→3」只适用于**直接调 `absorb_elemental_shield(6, ...)`** 的场景。
 
-（实现并验收后在此继续回填：四组反假绿红了几项、水法师实测数值、最终主套项数 621。）
+<a id="s4214-landing"></a>
+### 42.14.1 落地记录（2026-12-03，教练侧在 `_ref_step1` worktree 里按 §42.16 实做了一遍）
+
+**九步实测曲线**（全部是跑出来的，不是估的；口径 = `elemental_shield_test` 的 `共 N 项检查，失败 M 项`）：
+
+| 步 | 项数 / 失败 | 说明 |
+|---|---|---|
+| 0（HEAD `d03d5bd`） | `29 / 19` | 第 0 步已清干净，`git diff src/` 为空 |
+| 1 `unit.gd` 数据结构 | `30 / 15` | 转绿 4 条；其中 `[9] 主伤害把盾削了（nan → nan）` 是**碰巧绿**（第 3 步会重新变红） |
+| 2 三个旧方法 | `30 / 11` | 三处挤占/跳过/格式化全绿；`describe_auras` 普通槽分支逐字节未动 |
+| 3 算法核心 | `50 / 7` | 只掉 4 条门卫，但项数 30→50（四段真断言开始执行） |
+| 4 `damage.gd` | `50 / 7` | 不动；`damage_test` 23 项仍全绿 |
+| 5 `battle.gd` 接线 | `58 / 1` | `[6][9]` 跑到底；只剩 `enemies.json 有 4 种敌人` |
+| 6 `enemies.json` | `58 / 0` | `data_test` 变红 1 条（**故意**） |
+| 7 `data_test` 迁移 | `58 / 0` | `data_test` 46→**49** 项全绿 |
+| 8 启用 + 反假绿 | 已并入主套 | **21 文件 / 621 项全绿** |
+
+**四组反假绿实测红项数**（每组跑完都 `git checkout` 还原了）：
+
+| 探针 | 改法 | 实测 | 变红的条目 |
+|---|---|---|---|
+| ① | `shield_break_rate` 恒 `return 0.0` | **`58 / 22`** | 蒸发/感电/物理三档盾量全不动、两发不破盾、破盾后血不掉、五档系数断言全红 |
+| ② | `absorb_elemental_shield` 开头直接返回 | **`41 / 20`** | `[2]` 全挡 2 条 + `[3][4][5]` 系数 12 条 + `[5]` 同属性 1 条 + 破盾前置 2 条 + `[COVERAGE]`；项数塌到 41（`[6][9]` 连带跑不下去） |
+| ③ | `tick_innate_shield` 恒 `return false` | **`58 / 3`** | `第 3 回合盾回来了（off-by-one）`、`重生盾量 == 模板值`、`槽满时重生优先` |
+| ④ | 同元素 `k` 从 `0.0` 改 `3.0` | **`58 / 3`** | `水打水盾盾量仍 12.00`、`同元素 k=0.0`、`连跑 5 回合仍在 12.00` |
+| ⑤（补） | 撤掉第 5 步 ③ 的 `_apply_aura` innate 例外 | **`58 / 2`** | `[9] play_card` 与 `[9] attack_unit` 的盾量 `实际 2.0`（期望 3.00）—— 一发反应被算两遍 |
+
+> 第 ⑤ 组不在原计划里，但它是唯一能证明「盾的消耗只由 `_absorb_by_shield` 管」这条约定的探针，值得保留。
+
+**水法师实测数值**（`hydro_mage`，30hp / 5atk / 12U 水盾）：
+`absorbed` 上限 24 点；火 amplify 一刀 `break_u = 9.00`（12.00 → 3.00，**两发破**）；雷 coexist `1.50`；物理 `0.75`；同元素水 `0.00`（一分不动）。破盾后 `innate_timer` 复位为 3，第 1、2 个自己回合结束不回，**第 3 个回合结束**回来且 `amount == 12.00`。
+
+**`balance_sim --games 200 --seed 1`**：`WIN 90 / LOSE 110`、`45.0%`、`13.4 回合`、`RUNNING 0.0%` —— **与改动前逐位相同**（它不读 `enemies.json`，变了就是误伤了共享路径）。
+
+**最终主套项数账**：`560 + 3（data_test 46→49）+ 58（新文件）= 621`，**21 文件**。
+
+**实做中踩到、文档原本没写的 6 个坑**：
+
+| # | 坑 | 现象 / 正确做法 |
+|---|---|---|
+| 1 | `.NET` 的 `[IO.File]::WriteAllText` 用**进程级 cwd** 解析相对路径 | 在 worktree 里 `Set-Location` 后写 `data\tables\enemies.json`，实际写进了**主工作区**（`[Environment]::CurrentDirectory` 仍是旧值）。**一律写绝对路径。** |
+| 2 | `tick_innate_shield` 的「满盾」判定写成「模板第一面 `has_innate_shield`」 | 单面盾看不出问题，多面盾单位会反复重置 timer。正确写法是**当前 innate 槽数 >= 模板槽数** |
+| 3 | `_absorb_by_shield` 里加了 `target.is_hq` 短路 | 参考实现最终删掉了：`Unit.absorb_elemental_shield` 对无 innate 槽的单位本就原样返回，HQ 不需要特判。**多一个分支就多一处可能写错** |
+| 4 | `_apply_aura` 命中 innate 槽的症状 | 文档原写「盾量变 `nan`」，实测是 **`实际 2.0`**（consume 1.0 被扣了第二遍）。写文档时不要凭印象写症状 |
+| 5 | `EXPECTED_CHECKS` 与真实断言数 | `data_test` 加 3 条后忘了从 46 改 49，跑出来是 `49 项 / 1 红`，而且红的是 `[COVERAGE]` —— 极容易被误读成「有段没跑到」。**加断言必须同时改常量** |
+| 6 | `run_tests.bat` PART 2 自检项数 | 文档原写「工作区干净时 14 项」，实测是 **15 项** |
+
+**这一步的提交建议**（三步分开，别一次 `git add .`）：
+1. `feat(m36b): unit.gd 元素盾数据结构与算法`
+2. `feat(m36b): battle 三入口接线 + 3 回合重生`（含 `damage.gd` 的 `reaction_type`）
+3. `test(m36b): 启用 elemental_shield_test（58 项）+ data_test 迁移到 49 项`
+
+每笔提交后都跑一次 `run_tests.bat`，只有第 3 笔之后才允许是 21 文件全绿。
 
 ### 42.15 第一轮评审（2026-11-27，学员 WIP，按旧规格写的）
 
@@ -1384,6 +1436,9 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 ### 42.16 逐步作业单
 
 > 每完成一步回来打勾。规格见 §42.3–§42.13，本节只写「动哪几行、签名、跑什么、看什么数」。
+>
+> ⚠ **本节所有「现 Lxxx」都是 HEAD（`d03d5bd`）的行号。** 你做完第 1 步后 `unit.gd` 整体下移约 36 行，
+> 第 2–5 步写的那些行号会全部对不上 —— **一律按函数名 / 字段名定位，别按行号跳。**
 
 #### 进度
 
@@ -1398,6 +1453,8 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 | 6 | [`enemies.json` + `validate_data`](#s4216-step6) | ⬜ | **`58 / 0` 全绿** | `data_test` 红 1 条（**故意**） |
 | 7 | [`data_test.gd` 迁移](#s4216-step7) | ⬜ | `58 / 0` | 全绿（`data_test` 49 项） |
 | 8 | [启用测试 + 反假绿](#s4216-step8) | ⬜ | 已并入主套 | **21 文件 / 621 项** |
+
+> 教练侧已于 2026-12-03 按本表实做了一遍，九步数字全部实测回填在 [§42.14.1](#s4214-landing)。你做到哪步就对照那张表，**失败数对不上说明这步没做对**。
 
 > 上表「N / M」= Godot 打印的 `共 N 项检查，失败 M 项`。**项数会跳（30→50→58）别慌，只盯失败数**：`19 → 15 → 11 → 7 → 7 → 1 → 0 → 0`。项数跳的两次分别是：第 3 步 [2][3][4][5] 终于能跑到底、第 5 步 [6][9] 终于能跑到底（之前 `_require` 门卫一红就 `return`，每段只记 1 条）。
 > 第 6 步主套必红一条 `data_test 敌人数量（期望 3，实际 4）` 是设计好的，第 7 步修 —— 别因此回退 `enemies.json`。
@@ -1615,7 +1672,7 @@ $env:NO_PAUSE=1; cmd /c run_tests.bat
 
 > 检查项从 30 跳到 50 是因为 [2][3][4][5] 四段终于能跑到底了（之前 `_require` 门卫一红就 `return`，每段只记 1 条）。**别被项数变化吓到，只盯失败数：11 → 7。**
 
-转绿：[2] 全挡 2 条 + [3] 反应削盾 3 条 + [4] 系数差异 5 条 + [5] 同属性打不破 3 条，共 13 条红消失。
+红掉的是 4 条「门卫」：`[2]`/`[3]`/`[4]`/`[5]` 每段开头那句 `RefCounted 还没有 absorb_elemental_shield()`（`_require` 一红就 `return`，每段只记 1 条）。这 4 条消失的同时，四段里 **20 条真断言开始执行** —— 项数 30 → 50 就是这么来的，**失败数只掉 4 条（11 → 7）**。
 剩下的 7 条是什么：`enemies.json 有 4 种敌人`、`[6] 还没有 tick_innate_shield()`、`[9]` 四条（三入口没接线）、`覆盖不完整`。
 
 **自查（六条，逐条念一遍）**
@@ -1684,7 +1741,7 @@ Damage.compute（免疫短路，零改动）
 | 签名 | 作用 |
 |---|---|
 | `_absorb_by_shield(target: Unit, damage: int, element: String, reaction_type: String) -> int` | 调 `target.absorb_elemental_shield()`；`absorbed <= 0` 就原样返回 `damage`；否则打一条日志并返回 `hp_damage` |
-| `_shield_left(target: Unit) -> float` | 给日志用的「盾量还剩多少」，读 `active_innate_shields()` 第一项的 `amount`，空数组返回 `0.0` |
+| `_shield_left(target: Unit) -> float` | **可选**。给日志用的「盾量还剩多少」，读 `active_innate_shields()` 第一项的 `amount`，空数组返回 `0.0`。不想抽这个函数就把盾量内联进日志字符串（参考实现就是这么干的，58 项一样全绿） |
 
 日志格式（`[9]` 段不校验日志，但你自己看日志时靠它判断有没有接线）：
 `"%s的%s盾吸收%d点（盾量→%s）"`，盾量那一位 `"破"` 或 `"%.2f"`。
@@ -1708,7 +1765,8 @@ else:
     ...（原有逻辑，一字不改）
 ```
 
-> 不加这一段会怎样（实测过）：盾被 [9] 打到 3.00 之后，`_apply_aura` 按「火 + 水」找到那个 innate 槽、扣 `consume 1.0`，把盾槽整个删掉 → `get_innate_shield` 返回 `{}` → 盾量变 `nan`。**这是 [9] 最后 2 条红的唯一原因。**
+> 不加这一段会怎样（**实测过**）：盾被 [9] 打到 3.00 之后，`_apply_aura` 按「火 + 水」又找到那个 innate 槽、**再扣一次 `consume 1.0`** → 盾量变成 **2.00**（期望 3.00）。一发反应被算了两遍。
+> **这是 [9] 最后 2 条红的唯一原因，症状是 `实际 2.0`，不是 `nan`。**
 
 **④ `_settle_status()` 挂重生**（现 L468–L493，`if u.is_alive():` 那一段，`tick_auras` 之后）
 
@@ -1728,7 +1786,8 @@ if u.is_alive():
 | 情况 | 行为 |
 |---|---|
 | `innate_template` 为空 | `return false` |
-| 模板第一面的元素 `has_innate_shield()` 为真（= 满盾在世） | `innate_timer = INNATE_REGEN_TURNS`，`return false`（**满盾不倒计时**） |
+| 当前 innate 槽数 **>=** 模板槽数（= 满盾在世） | `innate_timer = INNATE_REGEN_TURNS`，`return false`（**满盾不倒计时**） |
+| 当前 innate 槽数少于模板 | 才往下走 `innate_timer -= 1`（多面盾的单位要按「缺几个补几个」写，别只比第一面） |
 | 否则 `innate_timer -= 1`，还 `> 0` | `return false` |
 | 归零 | 按模板逐项补槽（`duplicate()` 进 `auras`，`duration` 0、`innate` true）；槽满时**只挤最旧的非 innate 槽**（找不到就放弃）；`innate_timer` 复位；`return true` |
 
@@ -1780,7 +1839,8 @@ if u.is_alive():
 
 **② `validate_data.gd` 加 `_check_enemies(element_ids)`**
 
-插在 `_check_cards(...)` 与 `_check_decks(...)` 之间（现 L49–L50 之间），并在 `_initialize` 里把 enemies 读出来传给 `_check_statuses` 那一片。
+> ⚠ **这个函数在 HEAD 上已经有了**（commit `fca3812` 就加了；`_initialize` 里 L69 已经在调 `_check_enemies(element_ids)`）。所以本步**不是新写**，是拿 §42.8 那张表**逐条核一遍**，缺哪条补哪条。
+> `_initialize` 的实际调用顺序是 L67–L70：`_check_cards` → `_check_hqs` → `_check_enemies` → `_check_decks`。
 
 | 级别 | 检查项 |
 |---|---|
@@ -1860,7 +1920,7 @@ git add tests\elemental_shield_test.gd tests\elemental_shield_test.gd.uid
 
 | 项 | 命令 | 判据 |
 |---|---|---|
-| 主套 | `$env:NO_PAUSE=1; cmd /c run_tests.bat` | **21 文件 / 621 项全绿**，PART 2 `[详细自检] PASS`（工作区干净时 14 项） |
+| 主套 | `$env:NO_PAUSE=1; cmd /c run_tests.bat` | **21 文件 / 621 项全绿**，PART 2 `[详细自检] PASS（15 项通过、0 条提醒）`（工作区干净时实测 15 项，不是 14） |
 | 数据 | `validate_data.gd` | `共 0 条错误、0 条警告` + `PASS` + `敌人 4 种` |
 | 平衡 | `balance_sim --games 200 --seed 1` | **逐位不变**：`WIN 90 / LOSE 110`、`45.0%`、`13.4 回合`（它不读 `enemies.json`，变了就是误伤） |
 | 项数账 | — | `560 + 3 + 58 = 621`（data_test 46→49 加 3 条，新文件 58 条），写进提交信息 |
@@ -1869,10 +1929,13 @@ git add tests\elemental_shield_test.gd tests\elemental_shield_test.gd.uid
 
 | 探针 | 怎么改 | 必须变红的条目 |
 |---|---|---|
-| ① | `shield_break_rate` 恒定 `return 0.0` | [3][4][5] 至少 5 条 |
-| ② | `absorb_elemental_shield` 开头就 `return {"absorbed": 0, "hp_damage": damage, ...}` | [2] 全挡 3 条 |
-| ③ | `tick_innate_shield` 恒定 `return false` | [6] 重生 5 条 |
-| ④ | 同元素（`reaction_type == ""`）的系数从 `0.0` 改 `3.0` | [5] 至少 2 条 |
+| ① | `shield_break_rate` 恒定 `return 0.0` | **[3][4][5] 实测红 22 条**（`58 / 22`） |
+| ② | `absorb_elemental_shield` 开头就 `return {"absorbed": 0, "hp_damage": damage, ...}` | **[2][3][4][5] + `[COVERAGE]` 实测红 20 条**（`41 / 20` —— 项数塌到 41，因为 [6][9] 也连带跑不下去） |
+| ③ | `tick_innate_shield` 恒定 `return false` | **[6] 实测红 3 条**（`58 / 3`） |
+| ④ | 同元素（`reaction_type == ""`）的系数从 `0.0` 改 `3.0` | **[5] 实测红 3 条**（`58 / 3`） |
+
+> **第五组（可选，但最值得跑）**：把第 5 步 ③ 的 `_apply_aura` innate 例外**撤掉** → 实测红 **2 条**（`58 / 2`，`[9] play_card` 与 `[9] attack_unit` 的盾量 `实际 2.0`）。它证明「盾的消耗只由 `_absorb_by_shield` 管」这条约定真的被测试锁住了。
+> 四组（五组）**任何一组没变红 = 对应断言是假绿**，回去补。
 
 > 第 ② 组探针最值得跑：它是唯一能证明「三入口确实走了同一个 `_absorb_by_shield`」的。如果改完 `absorb_elemental_shield` 直接返回、而 [2] 段仍然绿，说明 `[2]` 绕过了 `absorb_elemental_shield` 自己算的 —— 那这个测试就是假绿。
 
