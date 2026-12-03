@@ -1411,6 +1411,9 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 
 **只改 `src/core/unit.gd` 一个文件。** 不碰 `is_immune` / `take_damage` / `tick_auras` / `add_or_refresh_aura` / `describe_auras`。
 
+> **本步最终产物是一份 36 行的 diff**（参考实现实测：`src/core/unit.gd | 36 ++++++++++++++++++++++-- ，2 deletions`）。
+> 如果你写出来超过 50 行，多半是把第 2/3 步的东西提前写了 —— 那会让进度表的数字对不上，回头难定位。
+
 **① 常量**（L10 `MAX_AMOUNT` 下方）
 
 | 名称 | 值 |
@@ -1419,14 +1422,14 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 | `SHIELD_HP_PER_U` | `2.0` |
 | `INNATE_REGEN_TURNS` | `3` |
 
-**② 字段**（L32 `buffs` 之后）
+**② 字段**（L32 `buffs` 之后，即 L33 起）
 
 | 字段 | 类型 | 初值 | 含义 |
 |---|---|---|---|
 | `innate_template` | `Array` | `[]` | innate 槽的**深拷贝**，重生照它恢复 |
 | `innate_timer` | `int` | `0` | 距重生还剩几回合；满盾时 == `INNATE_REGEN_TURNS` |
 
-**③ 三个新方法**（L121 `get_aura()` 之后）
+**③ 三个新方法**（L117 `get_aura()` 之后）
 
 | 签名 | 返回 | 说明 |
 |---|---|---|
@@ -1457,21 +1460,33 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 $env:NO_PAUSE=1; cmd /c run_tests.bat
 ```
 
-| 出处 | 现在 | 第 1 步后 |
+| 出处 | 现在（HEAD） | 第 1 步后 |
 |---|---|---|
-| Godot `共 N 项检查，失败 M 项` | `22 / 14` | `23 / 11` |
-| `run_tests` `[PENDING] N checks / M failed` | `23 / 14` | `24 / 11` |
+| Godot `共 N 项检查，失败 M 项` | `29 / 19` | **`30 / 15`** |
+| `run_tests` `[PENDING] N checks / M failed` | `29 / 19` | **`30 / 15`** |
 
-> 两个口径恒差 1（末尾「覆盖不完整」直接 `failures += 1`，不进 `checks`）。**只盯失败数：14 → 11。**
-> 这组数字是教练在 worktree 参考实现上实测的，不是估的。
+> **只盯失败数：19 → 15**（项数从 29 涨到 30 是正常的：`from_dict` 那两条从红转绿后，
+> 后面的段才能多跑一条；项数会跳别慌）。
+> 这组数字是教练在 `cf56065` 的 worktree 参考实现上**实测的**，不是估的。
 
-转绿 3 条：`from_dict 认出了 innate: true`、`innate_template 存了 1 份盾的模板`、`[1] ... has_innate_shield()` 消失（换成 water 真 / fire 假）。
+**转绿 4 条**（实测，不是估的）：`from_dict 认出了 innate: true`、`innate_template 存了 1 份盾的模板`、
+`[1]：RefCounted 还没有 has_innate_shield()`（换成 water 真 / fire 假两条真断言）、
+以及 `[9] 主伤害把盾削了（nan → nan）`。
+
+> ⚠ **第 4 条是「碰巧绿」，不是真绿**。它 `nan → nan` 能过，只是因为第 1 步只建了模板、
+> 还没有任何代码去动 `amount`，两边都是 nan 所以相等。**第 3 步实现 `absorb_elemental_shield()` 之后
+> 它会重新变红**（那时才是真的在削盾）。看到它先绿后红不要以为改坏了。
 
 必须仍绿（本块立身之本）：`is_immune(water) 是假`、`immunities 是空的`。
 
 **自查**：`git diff src/` 只有 `unit.gd`；上面那五个函数一行没动；`immunities` 只 append 一遍。
 
 **交作业**：说一句「第 1 步改完了」。教练复核 diff + 跑两条命令 + 反假绿，然后回填进度表。
+
+> **开工前先做这一步（不然后面全是假错）**：如果你刚拷过项目、或者删过 `.godot/`，
+> 先跑一次 `& $GODOT --headless --path . --import` 把类名缓存建起来。
+> 否则 `--script` 跑任何测试都会满屏 `Parse Error: Identifier "Unit" not declared in the current scope`
+> —— 那是缓存没建，不是你的代码错（§46.1 坑 1，M4 实作时踩过）。
 
 **对答案**（先自己写完跑出数字，再看）
 
