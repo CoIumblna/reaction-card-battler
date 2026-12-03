@@ -210,10 +210,17 @@ M4.0 骨架+字体
 #1) UI 里不许有裸字段读取（方法调用不受影响，因为模式要求紧跟 .字段名 且不带括号）
 Select-String -Path src\ui\*.gd -Pattern 'battle\.(hand|deck|discard|board|energy|player|enemies)\b(?!\s*\()'
 #2) core 里不许出现界面类型
-Select-String -Path src\core\*.gd -Pattern '\b(Control|Node2D|Node|Tween|Theme)\b'
+Select-String -Path src\core\*.gd -Pattern '\b(Control|Node2D|CanvasItem|Tween|Theme|SceneTree)\b'
 ```
 
 第一条空 = UI 只经方法与 `snapshot()` 取数据；第二条空 = core 没有倒挂依赖界面。两条都是**空结果即通过**，不需要人工判断。
+
+> ⚠️ **`preflight` 第 `[9]` 项只覆盖了上面的一部分，不能替代这两条手工检查。**
+> 实测 `tools/preflight.ps1:302-303` 的 UI 黑名单是
+> `\.cards / \.deck / \.enemy_deck / \.energy / \.enemy_energy / \.turn / \.first_move / \.opening_phase / \.log / \.board`
+> —— **没有 `.player` / `.enemies` / `.discard` / `.fatigue_cnt` / `.mulligan_used`**。
+> 也就是说 UI 里写 `battle.player` 或 `battle.enemies` 时闸门是**不会响**的，必须靠上面第 1 条手工命令。
+> （这条差异已记进 `docs/implementation-tasks.md` §46.10 第 2 条规矩。）
 
 ### 坑 4：在 `_process` 里每帧重建控件 → 卡成 PPT
 

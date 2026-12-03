@@ -1,4 +1,4 @@
-﻿# 实现任务卡（每个文件要你写什么、用什么手段、怎么验收）
+# 实现任务卡（每个文件要你写什么、用什么手段、怎么验收）
 
 > **▶ 现在只看这一节： [§42.16 逐步作业单 · 第 1 步](#s4216-step1) —— 魔物元素盾。**
 > 九步总表与当前进度也在 §42.16 顶部。规格细节：数值 §42.3、结算顺序 §42.4、九步指引 §42.13、
@@ -744,7 +744,7 @@ balance 判据写清（§40.4）。**教练不代写卡牌创意，也不给「�
 | **20 种 68 张（实际交付）** | **40 张** | **还是一模一样** ✅ |
 
 根因（已定位到行）：
-- `src/core/battle.gd:51-54` `setup()` 把 `p_deck` 复制进 `deck` 和 `enemy_deck` —— **双方同一副牌**。
+- `src/core/battle.gd:66-73` `setup()` 把 `p_deck` 复制进 `deck` 和 `enemy_deck` —— **双方同一副牌**。
 - `src/core/battle.gd:110-111` `first_move = "enemy" if rng.randi_range(0,1) else "player"`。
 - 探针实测 seed 1..200：**玩家先手 90 次 / 敌方先手 110 次**，恰好等于 `WIN 90 / LOSE 110`；40 局比对 `first_move` 与实际结果 **match=40 / mismatch=0**。
 
@@ -2892,18 +2892,23 @@ M2 才加部署 / 战线 / 移动 / 行动花费。所以 `Battle` 里下面这�
 |---|---|---|
 | `var player: Unit` | `src/core/battle.gd:20` | M1 的"玩家木桩"。**成品里玩家的实体是棋盘上的总部**（`board.PLAYER_HQ`），`player` 只剩一个 `display_name` 和一个非 null 的靶子 |
 | `var enemies: Array[Unit]` | `battle.gd:21` | M1 的"敌人木桩列表"。**成品里敌人是棋盘上的单位和敌方总部** |
-| `func alive_enemies()` | `battle.gd:111-116` | **全工程零调用点**。典型的"为了测试不红留的残余" |
-| `play_card` 里的 `var legacy = enemies.has(target) or target == player` | `battle.gd:625` | M1「单目标打木桩」的兼容分支：M1 时代目标是 `player` / `enemies[i]`，M2 之后目标一律在棋盘上 |
-| `_enemy_names()` | `battle.gd:830` | 只为开局日志用 |
+| `func alive_enemies()` | `battle.gd:81-86` | **全工程零调用点**（只有文件头 `:8` 的注释提到它）。典型的"为了测试不红留的残余" |
+| `play_card` 里的 `var legacy = enemies.has(target) or target == player` | `battle.gd:233` | M1「单目标打木桩」的兼容分支：M1 时代目标是 `player` / `enemies[i]`，M2 之后目标一律在棋盘上 |
+| `_enemy_names()` | `battle.gd:402-406` | **也是死代码**：唯一调用点 `battle.gd:109` 已被注释掉（`#_log("START enemies:%s" % _enemy_names())`）。写开局日志时不要顺手复活它 |
 
 **M4 期间怎么处理（三条明确规矩）**：
 
-1. **core 里一律不删**。`tests/battle_m1_smoke_test.gd`（54 项）、`tests/battle_m2_test.gd`（63 项）、
-   `keywords_test` / `effect_test` / `ai_order_test` **大量**用 `b.player` / `b.enemies[0]` 当靶子和
-   当 `play_card` 的第二参数。删了就是几十份测试一起红。清理是 M5 之后的事（要连测试一起重写）。
-2. **UI 里一律不读**。`preflight` 第 `[9]` 项的禁止清单里就有 `.player` / `.enemies`——
-   `Select-String -Path src\ui\*.gd -Pattern 'battle\.(hand|deck|discard|board|energy|player|enemies)\b'`
-   必须为空。UI 要看"棋盘上敌方有哪些单位"，用 core 的公开方法 `units_on_board("enemy")`（已加），
+1. **core 里一律不删**。实测非 core 代码里 `.player` / `.enemies` 共 **49 处、6 个文件**：
+   `battle_m1_smoke_test.gd`(20)、`keywords_test.gd`(10)、`aura_v3_test.gd`(9)、`battle_m2_test.gd`(6)、
+   `tests/pending/ai_order_test.gd`(2)、`tests/pending/effect_test.gd`(2)。
+   删了就是这 6 份测试一起红。清理是 M5 之后的事（要连测试一起重写）。
+2. **UI 里一律不读**。**注意：`preflight` 第 `[9]` 项查不到这两个字段。** 实测
+   `tools/preflight.ps1:302-303` 的黑名单是
+   `\.cards\b / \.deck\b / \.enemy_deck\b / \.energy\b / \.enemy_energy\b / \.turn\b / \.first_move\b / \.opening_phase\b / \.log\b / \.board\b`
+   ——**里面没有 `.player` / `.enemies`**（`docs/m4-plan.md:211` 那条自查命令写了，但 preflight 脚本没实现，
+   别指望闸门替你抓）。所以这条只能靠人工，M4 每块做完手动跑一次：
+   `Select-String -Path src\ui\*.gd -Pattern '\b(battle|b)\.(player|enemies)\b'` —— 必须为空。
+   UI 要看"棋盘上敌方有哪些单位"，用 core 的公开方法 `units_on_board("enemy")`（M4 新增），
    不要去摸 `battle.board`、更不要摸 `battle.enemies`。
 3. **`play_card(card, target)` 对单位卡也要求 `target != null`**。这是 M1 留下的签名债：
    单位卡其实不需要目标，但函数开头 `if card == null or target == null: return false` 会拦。
@@ -2914,6 +2919,41 @@ M2 才加部署 / 战线 / 移动 / 行动花费。所以 `Battle` 里下面这�
 
 **一句话总结**：`player` / `enemies` 是给**旧测试**用的靶子，不是"第二个玩家"。
 看到 `enemies.has(target)` 这种代码不要以为是漏改的 bug，它是 M1 兼容分支，M4 阶段按上面三条规矩绕开。
+
+#### 46.10.1 全量重读后的核对结果（2026-12-03，行号全部实测过）
+
+> 起因：上面那条用户提醒之后，我把 `docs/` 全量重读了一遍（`game-design.md` / `architecture.md` /
+> `kards-rules-reference.md` / `element-reactions-v3.md` / `m3-scope.md` / `m4-plan.md` /
+> `HANDOFF` / `adr/001~005` / `README` / `tools/README` / 本文件 §37–§46），
+> 顺手把本节和 §40 里写错的行号逐一改对了。**记在这里，避免以后又按旧行号去 grep。**
+
+| 本节原先写的 | 实测正确 | 备注 |
+|---|---|---|
+| `alive_enemies()` 在 `battle.gd:111-116` | **`battle.gd:81-86`** | 已改 |
+| `var legacy = ...` 在 `battle.gd:625` | **`battle.gd:233`** | 已改 |
+| `_enemy_names()` 在 `battle.gd:830`，"只为开局日志用" | **`battle.gd:402-406`**，且是**死代码**（唯一调用点 `:109` 已注释） | 已改 |
+| §40.4「`setup()` 在 `battle.gd:51-54` 复制 `p_deck`」 | **`battle.gd:66-73`**（`51` 是函数签名行） | 已改 |
+| §46.10 规矩 2「preflight `[9]` 的禁止清单里就有 `.player` / `.enemies`」 | **没有**。实测 `tools/preflight.ps1:302-303` 只有 `.cards/.deck/.enemy_deck/.energy/.enemy_energy/.turn/.first_move/.opening_phase/.log/.board` | 已改，并改成"必须手工 grep" |
+
+**其余引用的行号已逐条复核、全部正确**：`setup()` = `:51`、`_ai()` = `:140`、`_deploy_unit()` = `:202`、
+`"abilities":card.abilities` = `:216`、`play_card()` = `:226`、`return _deploy_unit(card,"player")` = `:230`、
+`energy -= card.cost` = `:256`、`hand.erase(card)` = `:257`、`compute_damage()` = `:268`、
+`first_move` 随机 = `:110-111`、`_energy_of/_spend/_hand_of/_discard_of` = `:416/:419/:431/:435`。
+`battle.gd` 当前 590 行 —— **行号会随 §42 元素盾做完整体下移，一律按函数名定位**。
+
+**重读确认的版本路线（这是理解项目的主轴，写死在这里）**：
+
+| 版本 | 状态 | 玩法形态 | 关键事实 |
+|---|---|---|---|
+| **M1** | 已完成 | **测试台，不是玩法** | 无战线、单目标、玩家 60HP 打 24/40HP 木桩、固定 3 能量、敌人固定打 4 点。**只为验证"出牌→伤害→元素反应"管线** |
+| **M2** | 已完成 | KARDS-lite（成品玩法） | 3 线 × 5 格、HQ 在支援线 0 号格、HQ 20 防、打掉 HQ 即胜、Kredit 1→12、部署失调/移动/行动花费/反击 |
+| **M3** | 进行中 | 深度 | 关键词 + 5 兵科 + 卡池 20 种 68 张 + 元素 v3 多槽 + 平衡；剩余 §42 元素盾、§43.A/B/C |
+| **M4** | 已规划待做 | 界面 + 存档（能玩） | `docs/m4-plan.md`，12 块，规格见 §37/§44/§46 |
+| **M5** | 未开始 | 发布 | — |
+
+一句话：**`core` 里凡是"单目标、木桩、固定伤害"的东西都是 M1 留下的测试脚手架，不是规则**；
+**成品的规则一律以棋盘（`Board`）+ 三条线 + HQ 为准**。分层铁律（`docs/architecture.md:158-161`）：
+`UI → core → data` 单向，core 不许出现 `Control/Node2D/Tween/signal`、不许硬编码卡名数值。
 
 ### 46.11 验收脚本的三个"假绿"（已修，**别退回去**）
 

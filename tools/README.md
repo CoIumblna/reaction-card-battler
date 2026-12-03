@@ -18,9 +18,9 @@
 |---|---|---|
 | `unit_maker.bat` + `unit_maker.tscn` + `unit_maker.gd` | **单位卡图形制作工具**（双击 `unit_maker.bat`）：左栏选卡 → 中栏预览卡面 → 右栏改数值 → `Ctrl+S` 写回 `cards.json` | 预览用的是 `src/ui/card_view.gd`，**和 M4 手牌区是同一个组件** |
 | `card_lib.gd` | 卡牌数据的唯一格式入口：读 / 校验 / 序列化 / **行级手术**写回 | `add_unit_card.gd` 与图形工具共用它，格式只维护一份 |
-| `test_card_lib.gd` | `card_lib.gd` 的自检（61 项）：读、插入、覆盖、删除、组合手术、校验、数值格式、**元素可选清单** | `run_tests.bat` 的 preflight 第 10 项会自动跑 |
-| `test_card_view.gd` | `card_view.gd` 的回归（7 项）：主题共享 stylebox、**同屏多卡串色**、卡图路径约定 | preflight 第 12 项；防的是「单卡预览看不出来、一显示 5 张手牌全变一个色」 |
-| `check_font.gd` | 中文字体体检：确认界面能把中文画成字而不是方块 | preflight 第 8 项；M4 所有界面都依赖它 |
+| `test_card_lib.gd` | `card_lib.gd` 的自检（61 项）：读、插入、覆盖、删除、组合手术、校验、数值格式、**元素可选清单** | `run_tests.bat` 的 preflight 第 `[10]` 项会自动跑 |
+| `test_card_view.gd` | `card_view.gd` 的回归（7 项）：主题共享 stylebox、**同屏多卡串色**、卡图路径约定 | preflight 第 `[13]` 项；防的是「单卡预览看不出来、一显示 5 张手牌全变一个色」 |
+| `check_font.gd` | 中文字体体检：确认界面能把中文画成字而不是方块 | preflight 第 `[8]` 项；M4 所有界面都依赖它 |
 | `src/ui/ui_theme.gd` | 全局主题（中文字体 / 配色 / 控件样式） | M4 每个场景 `theme = UiTheme.make_theme()` |
 | `src/ui/card_view.gd` | 一张卡的外观组件（可复用） | 单位制作工具与 M4 手牌区共用 |
 
@@ -110,7 +110,7 @@ Godot_v4.x-stable_win64_console.exe --headless --path . --script res://tools/add
 
 第 2 条是关键：**截图只能证明"画出来了"，证明不了"点得动"**。
 `--selftest` 走的是真实控件的信号连接与真实写盘，跑完会把 `cards.json` 还原，
-preflight 第 11 项会额外检查「自检跑完 data/ 干净」。
+preflight 第 `[11]` / `[12]` 项会额外检查「自检跑完 data/ 干净」。
 
 **这个工具不做什么**：不参战、不校验平衡、不碰 `data/decks/*.json`。
 
@@ -170,7 +170,7 @@ ERROR: Failed to open log file for writing: user://logs/godot.log
 |---|---|---|
 | **PART 1 主套** | 自动发现 `tests\*_test.gd`；每个文件判 `退出码 0` + `有 PASS` + `无 [FAIL]` + `无 SCRIPT ERROR` | `run_tests.bat` 本体 |
 | **PART 1.5 待启用基线** | 自动发现 `tests\pending\*_test.gd`，每个文件打一行 `[READY]` 或 `[PENDING]`（项数/红/SCRIPT ERROR）。**只报告，永不判失败** | `run_tests.bat` 本体 |
-| **PART 2 详细自检** | 7 项：数据校验 / `has_acted` 残留 / `EXPECTED_CHECKS` / 兵科覆盖 / 平衡冒烟 / 脚本编码 / 工作区噪音 | `tools/preflight.ps1` |
+| **PART 2 详细自检** | 13 项：数据校验 / `has_acted` 残留 / `EXPECTED_CHECKS` / 兵科覆盖 / 平衡冒烟 / 脚本编码 / 工作区噪音 / 中文字体 / 分层边界 / `test_card_lib` / `unit_maker` 自检 / `deck_builder` 自检 / `test_card_view` | `tools/preflight.ps1` |
 
 PART 1.5 的输出（跟主套结果在同一个终端里，不用去别的报告里找）：
 
@@ -260,12 +260,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\preflight.ps1 -Balance
 > 为什么用 `$script:` 前缀：这些函数在脚本作用域执行，直接写 `$fails++` 会新建**函数局部**变量，
 > 调用方的计数器不动 → 退出码永远是 0（假绿）。`$script:` 才是改脚本级那一个。
 
-十二项检查用注释分隔（`# ---- N. 标题`），每段内部都是「取数据 → 判 → Say-Xxx」，无独立函数。
-**加第十三项检查的模板**：复制一段，改标题行、判定、`Say-Ok`/`Say-Fail` 分工即可。
+十三项检查用注释分隔（`# ---- N. 标题`），每段内部都是「取数据 → 判 → Say-Xxx」，无独立函数。
+**加第十四项检查的模板**：复制一段，改标题行、判定、`Say-Ok`/`Say-Fail` 分工即可。
 
-当前 12 项：`[1]` 数据校验 / `[2]` has_acted 残留 / `[3]` EXPECTED_CHECKS / `[4]` 兵科覆盖 /
+当前 **13 项**：`[1]` 数据校验 / `[2]` has_acted 残留 / `[3]` EXPECTED_CHECKS / `[4]` 兵科覆盖 /
 `[5]` 平衡冒烟 / `[6]` 脚本编码 / `[7]` 工作区噪音 / `[8]` 中文字体 / `[9]` 分层边界 /
-`[10]` `test_card_lib.gd` / `[11]` 图形工具端到端自检 / `[12]` `test_card_view.gd`（多卡串色）。
+`[10]` `test_card_lib.gd` / `[11]` `unit_maker` 端到端自检 / `[12]` `deck_builder` 端到端自检 /
+`[13]` `test_card_view.gd`（多卡串色）。
+
+> 结论行会报「N 项通过」：工作区干净时是 **16 项**（多出 [1] 内的数据项等计分项），
+> 有未提交改动时是 **15 项**（[7] 的「工作区干净」降级成 `[info]`，不计数）。
+> 别背数字，只认 `PASS` + `0 条提醒`。
 
 ### C. `tools/validate_data.gd` 的方法
 
@@ -454,7 +459,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\preflight.ps1 -Balance
 `setup_git.ps1` 同理——**任何 .ps1 里只要有中文就必须带 BOM**，并且用编辑器/脚本改完要复查头 3 字节是不是 `EF BB BF`，
 否则 PowerShell 5.1 会把中文读成乱码）。Godot 路径变了就改 `check.ps1` 顶部的 `-Godot` 参数。
 
-当前目标：**560/560**（20 个测试文件）；`tests/pending/` 已清空（10 份红基线全部实现并启用，最后一份 `aura_v3_test` 于 2026-11-27 启用）。
+当前目标：**560/560**（20 个测试文件）；`tests/pending/` 另有 **15 份待做红基线**（§42 元素盾、§45 常态特效两份作业 + 12 份 M4 验收），不计入 560。
 
 ## 和 tests/ 的区别（重要）
 
