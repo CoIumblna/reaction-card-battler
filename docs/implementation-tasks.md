@@ -1349,7 +1349,7 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 | 5 `battle.gd` 接线 | `58 / 1` | `[6][9]` 跑到底；只剩 `enemies.json 有 4 种敌人` |
 | 6 `enemies.json` | `58 / 0` | `data_test` 变红 1 条（**故意**） |
 | 7 `data_test` 迁移 | `58 / 0` | `data_test` 46→**49** 项全绿 |
-| 8 启用 + 反假绿 | 已并入主套 | **21 文件 / 621 项全绿** |
+| 8 启用 + 反假绿 | 已并入主套 | **21 文件 / 621 项全绿**（PART 2 自检：干净 16 项 / 脏 15 项） |
 
 **四组反假绿实测红项数**（每组跑完都 `git checkout` 还原了）：
 
@@ -1379,7 +1379,7 @@ func absorb_elemental_shield(damage: int, element_id: String, reaction_type: Str
 | 3 | `_absorb_by_shield` 里加了 `target.is_hq` 短路 | 参考实现最终删掉了：`Unit.absorb_elemental_shield` 对无 innate 槽的单位本就原样返回，HQ 不需要特判。**多一个分支就多一处可能写错** |
 | 4 | `_apply_aura` 命中 innate 槽的症状 | 文档原写「盾量变 `nan`」，实测是 **`实际 2.0`**（consume 1.0 被扣了第二遍）。写文档时不要凭印象写症状 |
 | 5 | `EXPECTED_CHECKS` 与真实断言数 | `data_test` 加 3 条后忘了从 46 改 49，跑出来是 `49 项 / 1 红`，而且红的是 `[COVERAGE]` —— 极容易被误读成「有段没跑到」。**加断言必须同时改常量** |
-| 6 | `run_tests.bat` PART 2 自检项数 | 文档原写「工作区干净时 14 项」，实测是 **15 项** |
+| 6 | `run_tests.bat` PART 2 自检项数 | 文档原写「工作区干净时 14 项」。实际**随工作区状态变**：干净 **16** 项、有未提交改动 **15** 项（`工作区干净` 降级成 `[info]`） |
 
 **这一步的提交建议**（三步分开，别一次 `git add .`）：
 1. `feat(m36b): unit.gd 元素盾数据结构与算法`
@@ -1920,7 +1920,8 @@ git add tests\elemental_shield_test.gd tests\elemental_shield_test.gd.uid
 
 | 项 | 命令 | 判据 |
 |---|---|---|
-| 主套 | `$env:NO_PAUSE=1; cmd /c run_tests.bat` | **21 文件 / 621 项全绿**，PART 2 `[详细自检] PASS（15 项通过、0 条提醒）`（工作区干净时实测 15 项，不是 14） |
+| 主套 | `$env:NO_PAUSE=1; cmd /c run_tests.bat` | **21 文件 / 621 项全绿**，PART 2 `[详细自检] PASS（16 项通过、0 条提醒）`
+> 这个项数**随工作区状态变**：干净时 **16** 项；有未提交改动时 **15** 项（`工作区干净` 那条降级成 `[info]` 不计通过）。你写代码时工作区一定是脏的，看到 15 是正常的 —— **只要求 `PASS` + `0 条提醒`**。 |
 | 数据 | `validate_data.gd` | `共 0 条错误、0 条警告` + `PASS` + `敌人 4 种` |
 | 平衡 | `balance_sim --games 200 --seed 1` | **逐位不变**：`WIN 90 / LOSE 110`、`45.0%`、`13.4 回合`（它不读 `enemies.json`，变了就是误伤） |
 | 项数账 | — | `560 + 3 + 58 = 621`（data_test 46→49 加 3 条，新文件 58 条），写进提交信息 |
