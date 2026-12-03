@@ -459,7 +459,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\preflight.ps1 -Balance
 `setup_git.ps1` 同理——**任何 .ps1 里只要有中文就必须带 BOM**，并且用编辑器/脚本改完要复查头 3 字节是不是 `EF BB BF`，
 否则 PowerShell 5.1 会把中文读成乱码）。Godot 路径变了就改 `check.ps1` 顶部的 `-Godot` 参数。
 
-当前目标：**560/560**（20 个测试文件）；`tests/pending/` 另有 **16 份待做红基线**（§42 元素盾、§45 常态特效、§47 反应表 v4 三份 + 12 份 M4 验收 + §43.A 的 `ai_order_test`），不计入 560。
+当前目标：**560/560**（20 个测试文件）；`tests/pending/` 另有 **17 份待做红基线**（§42 元素盾、§45 常态特效、§47 反应表 v4 四份（含 §47.9 的 `coexist_limit_test`）+ 12 份 M4 验收 + §43.A 的 `ai_order_test`），不计入 560。
 
 ## 和 tests/ 的区别（重要）
 
